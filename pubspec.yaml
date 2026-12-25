@@ -1,0 +1,51 @@
+name: opensora
+description: "OpenSora — reklamsız, açık kaynaklı YouTube Music alternatifi (Android, Linux, Windows)."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State & networking
+  provider: ^6.1.6
+  http: ^1.7.0
+  cached_network_image: ^4.1.2
+  path_provider: ^2.1.7
+  shared_preferences: ^2.5.6
+  permission_handler: ^13.1.1
+
+  # Playback
+  just_audio: ^0.10.6
+  audio_service: ^0.18.19
+  audio_session: ^0.2.4
+  just_audio_media_kit: ^2.1.0
+  media_kit_libs_linux: ^1.2.1
+  media_kit_libs_windows_audio: ^1.0.9
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  # assets:
+  #   - assets/icon/
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/icon/opensora_icon.png"
+  min_sdk_android: 24
+  linux:
+    generate: true
+    image_path: "assets/icon/opensora_icon.png"
+  windows:
+    generate: true
+    image_path: "assets/icon/opensora_icon.png"
+    icon_size: 256
