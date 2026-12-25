@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.opensora.opensora"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android requires compiling against API 37+.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
