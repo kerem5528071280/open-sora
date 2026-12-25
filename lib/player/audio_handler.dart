@@ -32,7 +32,7 @@ Future<AuraAudioHandler> createAudioHandler({
       config: const AudioServiceConfig(
         androidNotificationChannelId: 'com.opensora.music.channel.audio',
         androidNotificationChannelName: 'OpenSora müzik çalma',
-        androidNotificationIcon: 'mipmap/ic_launcher',
+        androidNotificationIcon: 'drawable/ic_stat_opensora',
         androidStopForegroundOnPause: true,
         androidNotificationOngoing: false,
         fastForwardInterval: Duration(seconds: 15),
