@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../player/audio_handler.dart';
 import '../full_player_screen.dart';
 import 'cover_art.dart';
+import 'press_scale.dart';
 
 /// Persistent mini player shown above the bottom navigation (mobile) or at the
 /// bottom of the navigation rail (desktop).
@@ -30,27 +31,57 @@ class MiniPlayer extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
               child: Row(
                 children: [
-                  CoverArt(url: track.thumbnail, size: 42, radius: 8),
+                  // Album art flies to/from the full player and cross-fades on
+                  // track changes.
+                  Hero(
+                    tag: trackArtHeroTag(track.videoId),
+                    flightShuttleBuilder: coverHeroFlightShuttleBuilder,
+                    child: SizedBox(
+                      width: 42,
+                      height: 42,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 280),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.88, end: 1).animate(anim),
+                            child: child,
+                          ),
+                        ),
+                        child: CoverArt(
+                          key: ValueKey<String>(track.videoId),
+                          url: track.thumbnail,
+                          size: 42,
+                          radius: 8,
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: scheme.onSurface),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.centerLeft,
+                        children: [...previous, if (current != null) current],
+                      ),
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(begin: const Offset(0, 0.22), end: Offset.zero).animate(anim),
+                          child: child,
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          handler.isLoading ? 'Yükleniyor…' : track.artistLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                        ),
-                      ],
+                      ),
+                      child: _MiniTrackInfo(
+                        key: ValueKey<String>('${track.videoId}-${handler.isLoading}'),
+                        title: track.title,
+                        subtitle: handler.isLoading ? 'Yükleniyor…' : track.artistLine,
+                        scheme: scheme,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -78,6 +109,37 @@ class MiniPlayer extends StatelessWidget {
   }
 }
 
+class _MiniTrackInfo extends StatelessWidget {
+  const _MiniTrackInfo({super.key, required this.title, required this.subtitle, required this.scheme});
+
+  final String title;
+  final String subtitle;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: scheme.onSurface),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
 class _MiniProgress extends StatelessWidget {
   const _MiniProgress({required this.handler});
 
@@ -88,15 +150,22 @@ class _MiniProgress extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return StreamBuilder<Duration>(
       stream: handler.positionStream,
+      initialData: handler.position,
       builder: (context, snapshot) {
         final pos = snapshot.data ?? handler.position;
         final dur = handler.duration ?? Duration.zero;
-        final value = dur.inMilliseconds <= 0 ? 0.0 : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
-        return LinearProgressIndicator(
-          value: value,
-          minHeight: 2,
-          backgroundColor: scheme.onSurface.withValues(alpha: 0.06),
-          color: scheme.primary,
+        final target = dur.inMilliseconds <= 0 ? 0.0 : (pos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0);
+        // Animates between the player's coarse position updates for a smooth bar.
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: target, end: target),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.linear,
+          builder: (context, value, _) => LinearProgressIndicator(
+            value: value,
+            minHeight: 2.5,
+            backgroundColor: scheme.onSurface.withValues(alpha: 0.06),
+            color: scheme.primary,
+          ),
         );
       },
     );
@@ -125,26 +194,49 @@ class _PlayButton extends StatelessWidget {
                 (state.processingState == ProcessingState.loading || state.processingState == ProcessingState.buffering)) ||
             handler.isLoading;
         final onTap = handler.togglePlayPause;
-        final child = loading && playing
+        final Widget iconChild = loading && playing
             ? SizedBox(
+                key: const ValueKey<String>('loading'),
                 width: iconSize * 0.62,
                 height: iconSize * 0.62,
                 child: CircularProgressIndicator(strokeWidth: 2.6, color: scheme.onPrimary),
               )
             : Icon(
                 playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                key: ValueKey<bool>(playing),
                 size: iconSize,
                 color: scheme.onPrimary,
               );
-        return Tooltip(
-          message: playing ? 'Duraklat' : 'Çal',
-          child: Material(
-            color: scheme.primary,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: SizedBox(width: size, height: size, child: Center(child: child)),
+        return PressScale(
+          scale: 0.92,
+          child: Tooltip(
+            message: playing ? 'Duraklat' : 'Çal',
+            child: Material(
+              color: scheme.primary,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onTap,
+                child: SizedBox(
+                  width: size,
+                  height: size,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.55, end: 1).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: iconChild,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         );

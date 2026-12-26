@@ -13,6 +13,7 @@ import '../player/audio_handler.dart';
 import 'theme.dart';
 import 'widgets/cover_art.dart';
 import 'widgets/lyrics_view.dart';
+import 'widgets/press_scale.dart';
 
 Future<void> openFullscreenLyrics(BuildContext context) {
   return Navigator.of(context, rootNavigator: true).push(
@@ -299,21 +300,39 @@ class _FullscreenControls extends StatelessWidget {
             builder: (context, snapshot) {
               final state = snapshot.data;
               final playing = state != null ? state.playing : handler.isPlaying;
-              return Tooltip(
-                message: playing ? 'Duraklat' : 'Çal',
-                child: Material(
-                  color: Colors.white,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: handler.togglePlayPause,
-                    child: SizedBox(
-                      width: 68,
-                      height: 68,
-                      child: Icon(
-                        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        size: 42,
-                        color: const Color(0xFF2A1B5E),
+              return PressScale(
+                scale: 0.92,
+                child: Tooltip(
+                  message: playing ? 'Duraklat' : 'Çal',
+                  child: Material(
+                    color: Colors.white,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: handler.togglePlayPause,
+                      child: SizedBox(
+                        width: 68,
+                        height: 68,
+                        child: Center(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeIn,
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: ScaleTransition(
+                                scale: Tween<double>(begin: 0.55, end: 1).animate(anim),
+                                child: child,
+                              ),
+                            ),
+                            child: Icon(
+                              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                              key: ValueKey<bool>(playing),
+                              size: 42,
+                              color: const Color(0xFF2A1B5E),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

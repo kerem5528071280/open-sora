@@ -18,6 +18,8 @@ import 'theme.dart';
 import 'track_actions.dart';
 import 'widgets/cover_art.dart';
 import 'widgets/lyrics_view.dart';
+import 'widgets/playing_bars.dart';
+import 'widgets/press_scale.dart';
 import 'widgets/queue_view.dart';
 import 'widgets/states.dart';
 
@@ -317,16 +319,40 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
           Expanded(
             child: Column(
               children: [
-                Text(
-                  'ÇALIYOR',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white.withValues(alpha: 0.65)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 10,
+                      height: 10,
+                      child: PlayingBars(size: 10, color: Colors.white.withValues(alpha: 0.7), playing: handler.isPlaying),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'ÇALIYOR',
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white.withValues(alpha: 0.65)),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 1),
-                Text(
-                  track.album?.isNotEmpty == true ? track.album! : 'OpenSora',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeIn,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    track.album?.isNotEmpty == true ? track.album! : 'OpenSora',
+                    key: ValueKey<String>('${track.videoId}-${track.album ?? ''}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                  ),
                 ),
               ],
             ),
@@ -342,38 +368,72 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
   }
 
   Widget _artWork(Track track, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 40, offset: const Offset(0, 18)),
-        ],
+    return Hero(
+      tag: trackArtHeroTag(track.videoId),
+      flightShuttleBuilder: coverHeroFlightShuttleBuilder,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 460),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1).animate(anim),
+            child: child,
+          ),
+        ),
+        child: Container(
+          key: ValueKey<String>(track.videoId),
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 40, offset: const Offset(0, 18)),
+            ],
+          ),
+          child: CoverArt(url: track.thumbnail, size: size, radius: 26),
+        ),
       ),
-      child: CoverArt(url: track.thumbnail, size: size, radius: 26),
     );
   }
 
   Widget _titleBlock(BuildContext context, Track track, AuraAudioHandler handler, {double titleSize = 22}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          track.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, color: Colors.white, height: 1.2, letterSpacing: -0.3),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 320),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeIn,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.centerLeft,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 0.16), end: Offset.zero).animate(anim),
+          child: child,
         ),
-        const SizedBox(height: 6),
-        Text(
-          track.artistLine,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72)),
-        ),
-      ],
+      ),
+      child: Column(
+        key: ValueKey<String>(track.videoId),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            track.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, color: Colors.white, height: 1.2, letterSpacing: -0.3),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            track.artistLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -622,25 +682,47 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
             ),
           ),
           Expanded(
-            child: _panelTab == 0
-                ? Theme(
-                    data: Theme.of(context).copyWith(
-                      textTheme: Theme.of(context).textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
-                    ),
-                    child: DefaultTextStyle.merge(
-                      style: const TextStyle(color: Colors.white),
-                      child: IconTheme.merge(
-                        data: const IconThemeData(color: Colors.white70),
-                        child: QueueView(onClose: () => Navigator.of(context).maybePop()),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeIn,
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, if (current != null) current],
+              ),
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: const Offset(0, 0.035), end: Offset.zero).animate(anim),
+                  child: child,
+                ),
+              ),
+              child: _panelTab == 0
+                  ? KeyedSubtree(
+                      key: const ValueKey<String>('queue'),
+                      child: Theme(
+                        data: Theme.of(context).copyWith(
+                          textTheme: Theme.of(context).textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white),
+                        ),
+                        child: DefaultTextStyle.merge(
+                          style: const TextStyle(color: Colors.white),
+                          child: IconTheme.merge(
+                            data: const IconThemeData(color: Colors.white70),
+                            child: QueueView(onClose: () => Navigator.of(context).maybePop()),
+                          ),
+                        ),
+                      ),
+                    )
+                  : KeyedSubtree(
+                      key: const ValueKey<String>('lyrics'),
+                      child: _LyricsPanel(
+                        lyrics: _lyrics,
+                        loading: _lyricsLoading && _lyrics == null,
+                        handler: handler,
+                        onRetry: () => _loadLyrics(track, force: true),
                       ),
                     ),
-                  )
-                : _LyricsPanel(
-                    lyrics: _lyrics,
-                    loading: _lyricsLoading && _lyrics == null,
-                    handler: handler,
-                    onRetry: () => _loadLyrics(track, force: true),
-                  ),
+            ),
           ),
         ],
       ),
@@ -860,26 +942,49 @@ class _PanelTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final targetColor = selected ? Colors.white : Colors.white.withValues(alpha: 0.65);
     return Expanded(
       child: Material(
-        color: selected ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: Padding(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? Colors.white.withValues(alpha: 0.10) : Colors.transparent,
+                width: 1,
+              ),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 18, color: selected ? Colors.white : Colors.white.withValues(alpha: 0.65)),
+                TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(begin: targetColor, end: targetColor),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  builder: (context, color, _) => Icon(icon, size: 18, color: color ?? targetColor),
+                ),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : Colors.white.withValues(alpha: 0.7)),
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOut,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : Colors.white.withValues(alpha: 0.7),
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
@@ -904,26 +1009,48 @@ class _BigPlayButton extends StatelessWidget {
         final state = snapshot.data;
         final playing = state != null ? state.playing && state.processingState != ProcessingState.completed : handler.isPlaying;
         final loading = (state != null && (state.processingState == ProcessingState.loading || state.processingState == ProcessingState.buffering)) || handler.isLoading;
-        return Tooltip(
-          message: playing ? 'Duraklat' : 'Çal',
-          child: Material(
-            color: Colors.white,
-            shape: const CircleBorder(),
-            elevation: 0,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: handler.togglePlayPause,
-              child: SizedBox(
-                width: 72,
-                height: 72,
-                child: Center(
-                  child: loading && playing
-                      ? const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF2A1B5E)))
-                      : Icon(
-                          playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                          size: 44,
-                          color: const Color(0xFF2A1B5E),
+        final Widget iconChild = loading && playing
+            ? const SizedBox(
+                key: ValueKey<String>('loading'),
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF2A1B5E)),
+              )
+            : Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                key: ValueKey<bool>(playing),
+                size: 44,
+                color: const Color(0xFF2A1B5E),
+              );
+        return PressScale(
+          scale: 0.92,
+          child: Tooltip(
+            message: playing ? 'Duraklat' : 'Çal',
+            child: Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              elevation: 0,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: handler.togglePlayPause,
+                child: SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.55, end: 1).animate(anim),
+                          child: child,
                         ),
+                      ),
+                      child: iconChild,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -960,44 +1087,54 @@ class _SeekBarState extends State<_SeekBar> {
             final position = posSnap.data ?? widget.handler.position;
             final totalMs = duration?.inMilliseconds ?? 0;
             final maxMs = totalMs > 0 ? totalMs.toDouble() : 1.0;
-            final posMs = _dragMs ?? position.inMilliseconds.toDouble().clamp(0.0, maxMs);
-            final shownPos = Duration(milliseconds: (_dragMs ?? position.inMilliseconds.toDouble().clamp(0.0, maxMs)).round());
+            final targetMs = _dragMs ?? position.inMilliseconds.toDouble().clamp(0.0, maxMs);
             final shownTotal = duration ?? (widget.handler.current?.duration ?? Duration.zero);
             const nums = TextStyle(fontSize: 12, color: Colors.white70, fontFeatures: [FontFeature.tabularFigures()]);
-            return Column(
-              children: [
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: Colors.white,
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
-                    thumbColor: Colors.white,
-                    overlayColor: Colors.white.withValues(alpha: 0.14),
-                    trackHeight: 4.5,
-                    thumbShape: RoundSliderThumbShape(enabledThumbRadius: _dragMs != null ? 8 : 6),
-                  ),
-                  child: Slider(
-                    value: posMs,
-                    max: maxMs,
-                    onChanged: totalMs > 0
-                        ? (v) => setState(() => _dragMs = v)
-                        : null,
-                    onChangeEnd: (v) {
-                      setState(() => _dragMs = null);
-                      widget.handler.seek(Duration(milliseconds: v.round()));
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(formatDuration(shownPos), style: nums),
-                      Text(formatDuration(shownTotal), style: nums),
-                    ],
-                  ),
-                ),
-              ],
+            // Glides between the player's coarse position ticks; jumps directly
+            // with the finger while dragging.
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: targetMs, end: targetMs),
+              duration: _dragMs != null ? Duration.zero : const Duration(milliseconds: 240),
+              curve: Curves.linear,
+              builder: (context, animatedMs, _) {
+                final value = (_dragMs ?? animatedMs).clamp(0.0, maxMs);
+                final shownPos = Duration(milliseconds: value.round());
+                return Column(
+                  children: [
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: Colors.white,
+                        inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
+                        thumbColor: Colors.white,
+                        overlayColor: Colors.white.withValues(alpha: 0.14),
+                        trackHeight: 4.5,
+                        thumbShape: RoundSliderThumbShape(enabledThumbRadius: _dragMs != null ? 8 : 6),
+                      ),
+                      child: Slider(
+                        value: value,
+                        max: maxMs,
+                        onChanged: totalMs > 0
+                            ? (v) => setState(() => _dragMs = v)
+                            : null,
+                        onChangeEnd: (v) {
+                          setState(() => _dragMs = null);
+                          widget.handler.seek(Duration(milliseconds: v.round()));
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(formatDuration(shownPos), style: nums),
+                          Text(formatDuration(shownTotal), style: nums),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         );

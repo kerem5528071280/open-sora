@@ -5,6 +5,7 @@ import '../../core/models.dart';
 import '../../player/audio_handler.dart';
 import '../track_actions.dart';
 import 'cover_art.dart';
+import 'playing_bars.dart';
 
 /// Queue editor: current track on top, upcoming tracks reorderable (drag the
 /// handle) and removable. Needs a bounded height from its parent.
@@ -105,7 +106,14 @@ class QueueView extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('ŞİMDİ ÇALIYOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: scheme.primary)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PlayingBars(size: 12, color: scheme.primary, playing: handler.isPlaying),
+                  const SizedBox(width: 7),
+                  Text('ŞİMDİ ÇALIYOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: scheme.primary)),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -160,11 +168,15 @@ class QueueView extends StatelessWidget {
                     if (oldIndex == newIndex) return;
                     handler.moveInQueue(upcoming[oldIndex], upcoming[newIndex]);
                   },
-                  proxyDecorator: (child, index, animation) => Material(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                    elevation: 6,
-                    child: child,
+                  proxyDecorator: (child, index, animation) => Transform.scale(
+                    scale: 1 + 0.035 * Curves.easeOut.transform(animation.value),
+                    child: Material(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                      elevation: 6 + 4 * animation.value,
+                      shadowColor: Colors.black.withValues(alpha: 0.5),
+                      child: child,
+                    ),
                   ),
                   itemBuilder: (context, i) {
                     final idx = upcoming[i];

@@ -78,20 +78,23 @@ class MediaCarousel extends StatelessWidget {
               final item = section.items[i];
               final playable = item.track != null;
               final trackIndex = playable ? tracks.indexWhere((t) => t.videoId == item.videoId) : -1;
-              return MediaCard(
-                title: item.title,
-                subtitle: item.subtitle,
-                thumbnail: item.thumbnail,
-                width: cardWidth,
-                circle: item.kind == MediaKind.artist,
-                playBadge: playable,
-                subtitleMaxLines: 2,
-                badgeIcon: item.kind == MediaKind.video ? Icons.smart_display_rounded : Icons.play_arrow_rounded,
-                onTap: () => openMediaItem(
-                  context,
-                  item,
-                  contextTracks: playable ? tracks : null,
-                  contextIndex: trackIndex < 0 ? 0 : trackIndex,
+              return _StaggeredReveal(
+                order: i,
+                child: MediaCard(
+                  title: item.title,
+                  subtitle: item.subtitle,
+                  thumbnail: item.thumbnail,
+                  width: cardWidth,
+                  circle: item.kind == MediaKind.artist,
+                  playBadge: playable,
+                  subtitleMaxLines: 2,
+                  badgeIcon: item.kind == MediaKind.video ? Icons.smart_display_rounded : Icons.play_arrow_rounded,
+                  onTap: () => openMediaItem(
+                    context,
+                    item,
+                    contextTracks: playable ? tracks : null,
+                    contextIndex: trackIndex < 0 ? 0 : trackIndex,
+                  ),
                 ),
               );
             },
@@ -100,6 +103,51 @@ class MediaCarousel extends StatelessWidget {
         const SizedBox(height: 4),
         Divider(color: scheme.onSurface.withValues(alpha: 0.05), indent: 20, endIndent: 20),
       ],
+    );
+  }
+}
+
+/// Fades and lifts a carousel card into place with a small index-based stagger.
+class _StaggeredReveal extends StatefulWidget {
+  const _StaggeredReveal({required this.order, required this.child});
+
+  final int order;
+  final Widget child;
+
+  @override
+  State<_StaggeredReveal> createState() => _StaggeredRevealState();
+}
+
+class _StaggeredRevealState extends State<_StaggeredReveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+  late final Animation<Offset> _offset;
+
+  @override
+  void initState() {
+    super.initState();
+    final delay = (widget.order.clamp(0, 8)) * 0.045;
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+    final curved = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(delay.clamp(0.0, 0.4), (delay + 0.62).clamp(0.62, 1.0), curve: Curves.easeOutCubic),
+    );
+    _opacity = Tween<double>(begin: 0, end: 1).animate(curved);
+    _offset = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(curved);
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _offset, child: widget.child),
     );
   }
 }

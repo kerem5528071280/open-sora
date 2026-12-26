@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'cover_art.dart';
 
-/// Cover card used in home/artist carousels.
+/// Cover card used in home/artist carousels. Hovers lift and glow on desktop,
+/// presses give a quick scale-in on touch, and the play badge pops in on hover.
 class MediaCard extends StatefulWidget {
   const MediaCard({
     super.key,
@@ -34,71 +35,137 @@ class MediaCard extends StatefulWidget {
 
 class _MediaCardState extends State<MediaCard> {
   bool _hover = false;
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final showBadge = widget.playBadge || _hover;
+    final radius = widget.circle ? widget.width / 2 : 14.0;
+    final scale = _pressed ? 0.955 : (_hover ? 1.024 : 1.0);
+    final lift = _hover && !_pressed ? -3.0 : 0.0;
+    final glow = _hover && !_pressed ? 0.30 : 0.0;
+    final badgeScale = _pressed ? 0.86 : (_hover ? 1.08 : 1.0);
+
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: SizedBox(
-          width: widget.width,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
+      onExit: (_) => setState(() {
+        _hover = false;
+        _pressed = false;
+      }),
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => _setPressed(true),
+        onPointerUp: (_) => _setPressed(false),
+        onPointerCancel: (_) => _setPressed(false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedScale(
+            scale: scale,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, lift, 0),
+              width: widget.width,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  CoverArt(
-                    url: widget.thumbnail,
-                    size: widget.width,
-                    radius: widget.circle ? widget.width / 2 : 14,
-                    circle: widget.circle,
-                    fallbackIcon: widget.circle ? Icons.person_rounded : Icons.music_note_rounded,
-                  ),
-                  if (showBadge)
-                    Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: AnimatedOpacity(
-                        opacity: showBadge ? 1 : 0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: kBrandGradient,
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))],
-                          ),
-                          child: Icon(widget.badgeIcon, color: Colors.white, size: 22),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(radius),
+                          boxShadow: [
+                            BoxShadow(
+                              color: scheme.primary.withValues(alpha: glow),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: _hover ? 0.32 : 0.0),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: CoverArt(
+                          url: widget.thumbnail,
+                          size: widget.width,
+                          radius: radius,
+                          circle: widget.circle,
+                          fallbackIcon: widget.circle ? Icons.person_rounded : Icons.music_note_rounded,
                         ),
                       ),
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: IgnorePointer(
+                          child: AnimatedOpacity(
+                            opacity: showBadge ? 1 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            child: AnimatedScale(
+                              scale: showBadge ? badgeScale : 0.5,
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutBack,
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: kBrandGradient,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.35),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(widget.badgeIcon, color: Colors.white, size: 22),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: _hover ? scheme.primary : scheme.onSurface,
                     ),
+                  ),
+                  if (widget.subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.subtitle,
+                      maxLines: widget.subtitleMaxLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, height: 1.25, color: scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                widget.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: scheme.onSurface),
-              ),
-              if (widget.subtitle.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  widget.subtitle,
-                  maxLines: widget.subtitleMaxLines,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, height: 1.25, color: scheme.onSurfaceVariant),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

@@ -34,15 +34,36 @@ class _AppShellState extends State<AppShell> {
     NavigationRailDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: Text('Ayarlar')),
   ];
 
-  Widget _pages() => IndexedStack(
-        index: _index,
-        children: const [
-          HomeScreen(),
-          SearchScreen(),
-          LibraryScreen(),
-          SettingsScreen(),
+  static const _tabPages = <Widget>[
+    HomeScreen(),
+    SearchScreen(),
+    LibraryScreen(),
+    SettingsScreen(),
+  ];
+
+  /// All tabs stay mounted (state/scroll positions are preserved); the active
+  /// one slides in while the previous one fades away.
+  Widget _pages() => Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i < _tabPages.length; i++)
+            _TabPage(
+              active: i == _index,
+              restingOffset: i < _index ? -0.025 : 0.025,
+              child: _tabPages[i],
+            ),
         ],
       );
+
+  Widget _miniPlayerSlot(bool hasTrack, Widget child) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.hardEdge,
+      child: hasTrack ? _MiniPlayerReveal(child: child) : const SizedBox(width: double.infinity, height: 0),
+    );
+  }
 
   void _select(int value) {
     if (_index == value) return;
@@ -61,7 +82,7 @@ class _AppShellState extends State<AppShell> {
         body: Column(
           children: [
             Expanded(child: _pages()),
-            if (hasTrack) const MiniPlayer(),
+            _miniPlayerSlot(hasTrack, const MiniPlayer()),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -100,11 +121,62 @@ class _AppShellState extends State<AppShell> {
             child: Column(
               children: [
                 Expanded(child: _pages()),
-                if (hasTrack) const _DesktopMiniPlayerBar(),
+                _miniPlayerSlot(hasTrack, const _DesktopMiniPlayerBar()),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TabPage extends StatelessWidget {
+  const _TabPage({required this.active, required this.restingOffset, required this.child});
+
+  final bool active;
+  final double restingOffset;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !active,
+      child: ExcludeSemantics(
+        excluding: !active,
+        child: AnimatedOpacity(
+          opacity: active ? 1 : 0,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOut,
+          child: AnimatedSlide(
+            offset: active ? Offset.zero : Offset(restingOffset, 0),
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            // Only the page content pauses while hidden; the tab transition
+            // itself must keep ticking so the outgoing page can fade away.
+            child: TickerMode(enabled: active, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniPlayerReveal extends StatelessWidget {
+  const _MiniPlayerReveal({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child),
       ),
     );
   }

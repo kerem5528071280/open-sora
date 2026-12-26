@@ -3,6 +3,23 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
+/// Shared Hero tag for the currently playing track's artwork (mini player ↔
+/// full player flight).
+String trackArtHeroTag(String videoId) => 'track-art-$videoId';
+
+/// Custom Hero flight: scales the destination/source artwork with a FittedBox
+/// so the fixed-size cover fits the interpolated flight rect smoothly.
+Widget coverHeroFlightShuttleBuilder(
+  BuildContext flightContext,
+  Animation<double> animation,
+  HeroFlightDirection flightDirection,
+  BuildContext fromHeroContext,
+  BuildContext toHeroContext,
+) {
+  final hero = (flightDirection == HeroFlightDirection.push ? toHeroContext.widget : fromHeroContext.widget) as Hero;
+  return FittedBox(fit: BoxFit.cover, child: hero.child);
+}
+
 /// Album art with a graceful gradient fallback while loading / on errors.
 class CoverArt extends StatelessWidget {
   const CoverArt({
@@ -40,8 +57,8 @@ class CoverArt extends StatelessWidget {
                 fit: fit,
                 memCacheWidth: cacheSize,
                 memCacheHeight: cacheSize,
-                fadeInDuration: const Duration(milliseconds: 160),
-                fadeOutDuration: const Duration(milliseconds: 80),
+                fadeInDuration: const Duration(milliseconds: 240),
+                fadeOutDuration: const Duration(milliseconds: 120),
                 placeholder: (_, __) => fallback,
                 errorWidget: (_, __, ___) => fallback,
               ),

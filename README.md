@@ -17,6 +17,7 @@
 - **Çevrimdışı indirme** — parçaları cihaza indir, internet olmadan çal; indirme ilerlemesi ve boyut takibi.
 - **Kişiselleştirme** — açık/koyu/sistem teması, arayüz ve içerik dili (TR/EN ve daha fazlası), bölge, ses kalitesi seçimi.
 - **Duyarlı arayüz** — telefonda alt gezinme çubuğu, masaüstünde yan gezinme rayı.
+- **Akıcı animasyonlar** — yumuşak sayfa geçişleri, sekmeler arası kayma/solma, mini oynatıcının yukarı süzülerek açılması, albüm kapağının mini oynatıcıdan tam oynatıcıya Hero uçuşu, kartlarda hover/basma geri bildirimi ve parlama, çalan parçada hareketli ekolayzer, yumuşatılmış ilerleme çubuğu ve tema geçişi.
 
 ![OpenSora oynatıcı](docs/screenshot-player.png)
 

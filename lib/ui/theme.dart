@@ -100,6 +100,16 @@ ThemeData buildAppTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       centerTitle: false,
     ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _SoftPageTransitionsBuilder(),
+        TargetPlatform.iOS: _SoftPageTransitionsBuilder(),
+        TargetPlatform.linux: _SoftPageTransitionsBuilder(),
+        TargetPlatform.windows: _SoftPageTransitionsBuilder(),
+        TargetPlatform.macOS: _SoftPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: _SoftPageTransitionsBuilder(),
+      },
+    ),
     sliderTheme: SliderThemeData(
       trackHeight: 4,
       activeTrackColor: isDarkTheme ? Colors.white : scheme.primary,
@@ -212,4 +222,35 @@ ThemeData buildAppTheme(Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   );
+}
+
+/// Shared route transition: a quick fade with a subtle rise and scale, used for
+/// album/artist/playlist pages on every platform.
+class _SoftPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SoftPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0, end: 1).animate(curved),
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.028), end: Offset.zero).animate(curved),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
