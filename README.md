@@ -24,7 +24,8 @@
 
 ![OpenSora canlı sözler](docs/screenshot-live-lyrics.png)
 
-- **Karaoke akışı:** aktif satırda söylenen kelimeler soldan sağa yumuşak bir geçişle beyazlaşır, o an söylenen kelime hafifçe parlar; söylenmemiş kelimeler soluk kalır, geçmiş satırlar geri çekilir.
+- **60 fps akış:** oynatıcının seyrek konum güncellemeleri arasında bir `Ticker` 60 fps enterpolasyon yapar; kare başına yalnızca aktif satır yeniden çizilir, satır düzeni ve metin çizicileri önbelleklenir.
+- **Karaoke akışı (Liner tarzı):** etkin kelimenin üzerinden soldan sağa yumuşak kenarlı (%10) bir süpürme geçer; süpürme kelime başında hafif önden başlayıp bitiminden hemen sonra tamamlanır, uzun kelimelerde sönümlenen bir parlama oluşur. Aktif satır aşağıdan yumuşakça belirir, liste üst/alt kenarlarda buğulanır.
 - **Kelime/hece seviyesi:** TTML ve zenginleştirilmiş LRC'deki gerçek kelime/hece zamanlamaları kullanılır. Yalnızca satır zamanlaması olan sözlerde bile kelimeler satır süresine oranlanarak kelime kelime akar.
 - **Otomatik yükseltme:** önce hızlı satır-senkron kaynak (LRCLIB) gösterilir; LiriQo (video kimliğine göre kelime/hece) ve Better Lyrics (TTML, hece) arka planda yanıt verirse sözler kendiliğinden daha ayrıntılı zamanlamaya yükseltilir. Son çare YouTube Music'in düz sözleridir. Sağlayıcıların başına eklediği "Lyrics by / Composed by" gibi kredi satırları ayıklanır.
 - **Senkron rozeti ve kaynak:** araç çubuğunda gerçek zamanlama seviyesi (`Düz metin`, `Satır satır`, `Kelime kelime`, `Hece hece`) ve aktif kaynak görünür.

@@ -168,4 +168,39 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('playing clock interpolates between position updates at frame rate', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final lyrics = _sample();
+
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
+      home: Scaffold(
+        body: LyricsView(
+          lyrics: lyrics,
+          position: const Duration(milliseconds: 1500),
+          duration: const Duration(seconds: 30),
+          playing: true,
+          onSeek: (_) {},
+          onDark: true,
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Second line here'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // No new `position` prop is supplied; the ticker advances the clock inside
+    // the widget. After ~2.6 s the active line must move from line 0 to line 1.
+    for (var i = 0; i < 170; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(find.text('Second line here'), findsNothing); // active => painted
+    expect(find.text('Line level flow'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 5));
+  });
 }

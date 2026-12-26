@@ -203,6 +203,7 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> with Si
                             lyrics: lyrics,
                             position: snap.data ?? Duration.zero,
                             duration: handler.duration,
+                            playing: handler.isPlaying && !handler.isLoading,
                             offset: Duration(milliseconds: settings.lyricsOffsetMs),
                             onOffsetChanged: (offset) => context.read<SettingsController>().setLyricsOffsetMs(offset.inMilliseconds),
                             onSeek: (ms) => handler.seek(Duration(milliseconds: ms)),

@@ -2,28 +2,34 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/lyrics.dart';
 
 /// Live lyrics view.
 ///
-/// * Word/syllable-synced lyrics get a karaoke sweep: sung words light up with
-///   a soft glow, the current word is wiped left-to-right and upcoming words
-///   stay dim.
-/// * Line-synced lyrics still flow word by word: token timings are interpolated
-///   across the line and capped to a natural singing duration.
-/// * The active line follows the music, stays centred and pauses following
-///   while the user scrolls; a "Canlı akışa dön" button resumes it.
+/// * **60 fps clock:** a [Ticker] interpolates between the player's coarse
+///   position updates, so the karaoke sweep advances every frame without
+///   rebuilding the whole lyric list. Only the active line repaints; its
+///   layout and text painters are cached.
+/// * **Liner-style karaoke effect:** a soft-edged highlight sweeps each word
+///   with a slight lead-in and trailing edge, long sustained words bloom with a
+///   decay glow, and the active line eases in from below. Word/syllable timings
+///   come from TTML / enhanced LRC; line-synced lyrics get interpolated word
+///   timings so they still flow word by word.
+/// * **Following:** the active line stays centred; user scrolling pauses
+///   following and shows a "Canlı akışa dön" button.
 /// * Tap a line (or a word on the active line) to seek.
-/// * The toolbar shows the real sync level and source, plus a lyric offset
-///   control persisted by the caller.
+/// * Toolbar shows sync level, source and a persisted lyric offset control.
 class LyricsView extends StatefulWidget {
   const LyricsView({
     super.key,
     required this.lyrics,
     required this.position,
     this.duration,
+    this.playing = false,
     this.offset = Duration.zero,
     this.onOffsetChanged,
     this.onSeek,
@@ -41,6 +47,9 @@ class LyricsView extends StatefulWidget {
   /// Track duration, used to bound the last lines' timings.
   final Duration? duration;
 
+  /// Drives the 60 fps interpolation clock between [position] updates.
+  final bool playing;
+
   /// Positive values delay highlighting, negative values show lyrics earlier.
   final Duration offset;
   final ValueChanged<Duration>? onOffsetChanged;
@@ -55,49 +64,126 @@ class LyricsView extends StatefulWidget {
   /// Whether to show the sync badge / source / offset toolbar.
   final bool showToolbar;
 
-  /// Scales lyric typography (e.g. 1.25 for the fullscreen lyrics screen).
+  /// Scales lyric typography (e.g. 1.3 for the fullscreen lyrics screen).
   final double fontScale;
 
   @override
   State<LyricsView> createState() => _LyricsViewState();
 }
 
-class _LyricsViewState extends State<LyricsView> {
+class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateMixin {
   final ScrollController _scroll = ScrollController();
   final Map<int, GlobalKey> _keys = {};
-  int _lastActive = -2;
+
+  late final Ticker _ticker;
+  late final ValueNotifier<int> _clockMs;
+
+  /// Raw player position at the last resync from [widget.position].
+  Duration _basePosition = Duration.zero;
+
+  /// Position advanced by the ticker since the last resync.
+  Duration _advance = Duration.zero;
+  Duration _lastTickElapsed = Duration.zero;
+
+  int _activeIndex = -1;
   bool _userScrolling = false;
   bool _autoScrolling = false;
   Timer? _resumeTimer;
 
-  Duration get _effectivePosition => widget.position - widget.offset;
+  @override
+  void initState() {
+    super.initState();
+    _basePosition = widget.position;
+    _clockMs = ValueNotifier<int>(_effectiveMs(_basePosition));
+    _activeIndex = _computeActive(_clockMs.value);
+    _ticker = createTicker(_onTick);
+    if (widget.playing) {
+      _lastTickElapsed = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  int _effectiveMs(Duration raw) => raw.inMilliseconds - widget.offset.inMilliseconds;
+
+  int _computeActive(int effectiveMs) {
+    final lyrics = widget.lyrics;
+    if (lyrics == null || !lyrics.isSynced) return -1;
+    return activeLyricIndex(lyrics.lines, effectiveMs);
+  }
 
   @override
   void didUpdateWidget(covariant LyricsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final lyrics = widget.lyrics;
     final lyricsChanged = !identical(oldWidget.lyrics, widget.lyrics);
     if (lyricsChanged) {
-      _lastActive = -2;
       _keys.clear();
       _userScrolling = false;
       _resumeTimer?.cancel();
     }
-    if (lyrics == null || !lyrics.isSynced || !widget.autoScroll) return;
-    final active = activeLyricIndex(lyrics.lines, _effectivePosition.inMilliseconds);
-    if (active != _lastActive || lyricsChanged) {
-      _lastActive = active;
-      if (active >= 0 && !_userScrolling) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive(active));
+
+    final positionChanged = widget.position != oldWidget.position;
+    if (positionChanged) {
+      // Resync to the player's authoritative position; the ticker fills in the
+      // frames in between.
+      _basePosition = widget.position;
+      _advance = Duration.zero;
+    }
+    if (oldWidget.playing != widget.playing) {
+      if (widget.playing) {
+        _lastTickElapsed = Duration.zero;
+        _ticker.start();
+      } else {
+        _ticker.stop();
       }
+    }
+    if (positionChanged || widget.offset != oldWidget.offset || lyricsChanged) {
+      _clockMs.value = _effectiveMs(_basePosition + _advance);
+    }
+
+    final active = _computeActive(_clockMs.value);
+    final activeChanged = active != _activeIndex;
+    _activeIndex = active;
+    if ((lyricsChanged || activeChanged) &&
+        active >= 0 &&
+        !_userScrolling &&
+        widget.autoScroll &&
+        widget.lyrics != null &&
+        widget.lyrics!.isSynced) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive(active));
     }
   }
 
   @override
   void dispose() {
     _resumeTimer?.cancel();
+    _ticker.dispose();
+    _clockMs.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onTick(Duration elapsed) {
+    if (!widget.playing) return;
+    final delta = elapsed - _lastTickElapsed;
+    _lastTickElapsed = elapsed;
+    if (delta <= Duration.zero) return;
+    // Guard against long frame gaps (jank, app resumed from background) so the
+    // clock never runs far ahead of the audio.
+    final safeDelta = delta > const Duration(milliseconds: 100) ? const Duration(milliseconds: 100) : delta;
+    _advance += safeDelta;
+    var raw = _basePosition + _advance;
+    final duration = widget.duration;
+    if (duration != null && raw > duration) raw = duration;
+    final effective = _effectiveMs(raw);
+    if (_clockMs.value != effective) _clockMs.value = effective;
+
+    final active = _computeActive(effective);
+    if (active != _activeIndex) {
+      setState(() => _activeIndex = active);
+      if (active >= 0 && !_userScrolling && widget.autoScroll && widget.lyrics != null && widget.lyrics!.isSynced) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive(active));
+      }
+    }
   }
 
   Future<void> _scrollToActive(int index, {bool animate = true}) async {
@@ -109,7 +195,7 @@ class _LyricsViewState extends State<LyricsView> {
       await Scrollable.ensureVisible(
         ctx,
         alignment: 0.36,
-        duration: animate ? const Duration(milliseconds: 460) : Duration.zero,
+        duration: animate ? const Duration(milliseconds: 480) : Duration.zero,
         curve: Curves.easeOutCubic,
       );
     } catch (_) {
@@ -126,10 +212,7 @@ class _LyricsViewState extends State<LyricsView> {
     if (_autoScrolling) return;
     if (notification is ScrollUpdateNotification || notification is ScrollEndNotification) {
       if (!_userScrolling && mounted) {
-        setState(() {
-          _userScrolling = true;
-          _lastActive = -2;
-        });
+        setState(() => _userScrolling = true);
       }
       _resumeTimer?.cancel();
       _resumeTimer = Timer(const Duration(seconds: 4), _resumeAutoScroll);
@@ -142,8 +225,7 @@ class _LyricsViewState extends State<LyricsView> {
     setState(() => _userScrolling = false);
     final lyrics = widget.lyrics;
     if (lyrics == null || !lyrics.isSynced || !widget.autoScroll) return;
-    final active = activeLyricIndex(lyrics.lines, _effectivePosition.inMilliseconds);
-    _lastActive = active;
+    final active = _computeActive(_clockMs.value);
     if (active >= 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive(active));
     }
@@ -156,13 +238,12 @@ class _LyricsViewState extends State<LyricsView> {
     final palette = _LyricsPalette.of(context, dark);
     final lyrics = widget.lyrics;
 
-    if (lyrics == null) return _messageState(context, palette, Icons.lyrics_outlined, 'Şarkı sözü aranıyor…', null);
+    if (lyrics == null) return _messageState(palette, Icons.lyrics_outlined, 'Şarkı sözü aranıyor…', null);
     if (lyrics.instrumental && lyrics.lines.isEmpty) {
-      return _messageState(context, palette, Icons.graphic_eq_rounded, 'Bu parça enstrümantal.', null);
+      return _messageState(palette, Icons.graphic_eq_rounded, 'Bu parça enstrümantal.', null);
     }
     if (lyrics.lines.isEmpty) {
       return _messageState(
-        context,
         palette,
         Icons.lyrics_outlined,
         'Bu şarkı için söz bulunamadı.',
@@ -171,10 +252,10 @@ class _LyricsViewState extends State<LyricsView> {
     }
 
     final synced = lyrics.isSynced;
-    final posMs = _effectivePosition.inMilliseconds;
+    final posMs = _clockMs.value;
     final trackMs = widget.duration?.inMilliseconds;
-    final active = synced ? activeLyricIndex(lyrics.lines, posMs) : -1;
-    final baseStyle = widget.textStyle ?? TextStyle(color: palette.inactive, fontFamily: null);
+    final active = synced ? _activeIndex : -1;
+    final baseStyle = widget.textStyle ?? TextStyle(color: palette.inactive);
     final lines = lyrics.lines;
     final children = <Widget>[];
 
@@ -204,8 +285,8 @@ class _LyricsViewState extends State<LyricsView> {
           synced: synced,
           isActive: isActive,
           isPast: isPast,
-          active: synced && widget.autoScroll ? !_userScrolling : false,
           positionMs: posMs,
+          clock: _clockMs,
           startMs: start,
           endMs: end,
           nextStartMs: nextStart,
@@ -227,6 +308,19 @@ class _LyricsViewState extends State<LyricsView> {
       }
     }
 
+    final list = NotificationListener<ScrollNotification>(
+      onNotification: (n) {
+        _onScrollNotification(n);
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _scroll,
+        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        padding: widget.padding,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      ),
+    );
+
     return Column(
       children: [
         if (widget.showToolbar)
@@ -234,17 +328,16 @@ class _LyricsViewState extends State<LyricsView> {
         Expanded(
           child: Stack(
             children: [
-              NotificationListener<ScrollNotification>(
-                onNotification: (n) {
-                  _onScrollNotification(n);
-                  return false;
-                },
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                  padding: widget.padding,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-                ),
+              // Edge fog: lines fade gently at the top and bottom of the view.
+              ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+                  stops: [0.0, 0.08, 0.875, 1.0],
+                ).createShader(bounds),
+                child: list,
               ),
               if (_userScrolling && synced && widget.autoScroll)
                 Positioned(
@@ -260,7 +353,7 @@ class _LyricsViewState extends State<LyricsView> {
     );
   }
 
-  Widget _messageState(BuildContext context, _LyricsPalette palette, IconData icon, String title, String? subtitle) {
+  Widget _messageState(_LyricsPalette palette, IconData icon, String title, String? subtitle) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -331,6 +424,21 @@ class _LyricsPalette {
       pillBorder: scheme.primary.withValues(alpha: 0.16),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LyricsPalette &&
+      other.highlight == highlight &&
+      other.unlit == unlit &&
+      other.inactive == inactive &&
+      other.past == past &&
+      other.muted == muted &&
+      other.glow == glow &&
+      other.pill == pill &&
+      other.pillBorder == pillBorder;
+
+  @override
+  int get hashCode => Object.hash(highlight, unlit, inactive, past, muted, glow, pill, pillBorder);
 }
 
 // ---------------------------------------------------------------------------
@@ -508,7 +616,7 @@ class _OffsetControl extends StatelessWidget {
   }
 }
 
-/// Three-row sync meter; the lit segments mirror the real timing depth:
+/// Three-row sync meter; lit segments mirror the real timing depth:
 /// plain (none) · line (full row) · word (2 of 3) · syllable (2 of 4).
 class _SyncMeter extends StatelessWidget {
   const _SyncMeter({required this.level, required this.color});
@@ -588,8 +696,8 @@ class _LyricLineTile extends StatelessWidget {
     required this.synced,
     required this.isActive,
     required this.isPast,
-    required this.active,
     required this.positionMs,
+    required this.clock,
     required this.startMs,
     required this.endMs,
     required this.nextStartMs,
@@ -604,9 +712,10 @@ class _LyricLineTile extends StatelessWidget {
   final bool isActive;
   final bool isPast;
 
-  /// Whether auto-follow is currently live (not paused by user scrolling).
-  final bool active;
+  /// Snapshot position used for non-active decorations; the active karaoke line
+  /// reads [clock] directly on every frame.
   final int positionMs;
+  final ValueListenable<int> clock;
   final int? startMs;
   final int? endMs;
   final int? nextStartMs;
@@ -626,7 +735,7 @@ class _LyricLineTile extends StatelessWidget {
         child: _InterludeIndicator(
           palette: palette,
           label: 'Enstrümantal',
-          active: isActive && active,
+          active: isActive,
         ),
       );
     }
@@ -642,24 +751,33 @@ class _LyricLineTile extends StatelessWidget {
           height: 1.34,
           letterSpacing: -0.25,
         );
+        final karaoke = _KaraokeLine(
+          words: words,
+          clock: clock,
+          lineStartMs: start,
+          palette: palette,
+          style: activeStyle,
+          textDirection: direction,
+          onSeekMs: onSeekMs,
+        );
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: _KaraokeLine(
-            words: words,
-            positionMs: positionMs,
-            lineStartMs: start,
-            palette: palette,
-            style: activeStyle,
-            textDirection: direction,
-            onSeekMs: onSeekMs,
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey<int>(start),
+            tween: Tween<double>(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            child: karaoke,
+            builder: (context, t, child) => Opacity(
+              opacity: 0.35 + 0.65 * t,
+              child: Transform.translate(offset: Offset(0, 5 * (1 - t)), child: child),
+            ),
           ),
         );
       }
     }
 
-    final color = synced
-        ? (isPast ? palette.past : palette.inactive)
-        : palette.inactive;
+    final color = synced ? (isPast ? palette.past : palette.inactive) : palette.inactive;
     final style = baseStyle.copyWith(
       fontSize: _baseFontSize,
       fontWeight: isActive ? FontWeight.w800 : FontWeight.w500,
@@ -691,12 +809,13 @@ class _LyricLineTile extends StatelessWidget {
   }
 }
 
-/// Paints one active line token by token: a dim base layer plus a karaoke
-/// highlight layer that wipes across the current word and glows softly.
-class _KaraokeLine extends StatelessWidget {
+/// Paints one active line token by token. Layout and token painters are cached
+/// in state; [clock] triggers repaints directly through [CustomPainter.repaint]
+/// at display refresh rate without rebuilding any widgets.
+class _KaraokeLine extends StatefulWidget {
   const _KaraokeLine({
     required this.words,
-    required this.positionMs,
+    required this.clock,
     required this.lineStartMs,
     required this.palette,
     required this.style,
@@ -705,7 +824,7 @@ class _KaraokeLine extends StatelessWidget {
   });
 
   final List<LyricWord> words;
-  final int positionMs;
+  final ValueListenable<int> clock;
   final int lineStartMs;
   final _LyricsPalette palette;
   final TextStyle style;
@@ -713,28 +832,61 @@ class _KaraokeLine extends StatelessWidget {
   final ValueChanged<int>? onSeekMs;
 
   @override
+  State<_KaraokeLine> createState() => _KaraokeLineState();
+}
+
+class _KaraokeLineState extends State<_KaraokeLine> {
+  _KaraokeLayout? _layout;
+  double? _layoutWidth;
+  List<LyricWord>? _layoutWords;
+  TextStyle? _layoutStyle;
+  _LyricsPalette? _layoutPalette;
+  TextDirection? _layoutDirection;
+
+  _KaraokeLayout _ensureLayout(double maxWidth) {
+    final cached = _layout;
+    if (cached != null &&
+        _layoutWidth == maxWidth &&
+        identical(_layoutWords, widget.words) &&
+        _layoutStyle == widget.style &&
+        _layoutPalette == widget.palette &&
+        _layoutDirection == widget.textDirection) {
+      return cached;
+    }
+    final layout = _buildKaraokeLayout(
+      words: widget.words,
+      maxWidth: maxWidth,
+      style: widget.style,
+      palette: widget.palette,
+      textDirection: widget.textDirection,
+    );
+    _layout = layout;
+    _layoutWidth = maxWidth;
+    _layoutWords = widget.words;
+    _layoutStyle = widget.style;
+    _layoutPalette = widget.palette;
+    _layoutDirection = widget.textDirection;
+    return layout;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final layout = _layoutKaraoke(
-          words: words,
-          maxWidth: constraints.maxWidth,
-          style: style,
-          textDirection: textDirection,
-        );
+        final layout = _ensureLayout(constraints.maxWidth);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: onSeekMs == null
+          onTapUp: widget.onSeekMs == null
               ? null
               : (details) {
                   final p = details.localPosition;
                   for (final token in layout.tokens) {
                     if (token.rect.inflate(3).contains(p)) {
-                      onSeekMs!(token.word.startMs);
+                      widget.onSeekMs!(token.word.startMs);
                       return;
                     }
                   }
-                  onSeekMs!(lineStartMs);
+                  widget.onSeekMs!(widget.lineStartMs);
                 },
           child: SizedBox(
             width: constraints.maxWidth,
@@ -742,9 +894,9 @@ class _KaraokeLine extends StatelessWidget {
             child: CustomPaint(
               painter: _KaraokePainter(
                 layout: layout,
-                positionMs: positionMs,
-                palette: palette,
-                textDirection: textDirection,
+                clock: widget.clock,
+                palette: widget.palette,
+                textDirection: widget.textDirection,
               ),
             ),
           ),
@@ -758,14 +910,18 @@ class _KaraokeToken {
   _KaraokeToken({
     required this.word,
     required this.rect,
-    required this.painter,
+    required this.style,
     required this.background,
+    required this.basePainter,
+    required this.litPainter,
   });
 
   final LyricWord word;
   final Rect rect;
-  final TextPainter painter;
+  final TextStyle style;
   final bool background;
+  final TextPainter basePainter;
+  final TextPainter litPainter;
 }
 
 class _KaraokeLayout {
@@ -775,10 +931,33 @@ class _KaraokeLayout {
   final double height;
 }
 
-_KaraokeLayout _layoutKaraoke({
+/// Builds a style for painting only: a [TextStyle] cannot carry both `color`
+/// and `foreground`, and `copyWith` cannot clear an existing color.
+TextStyle _paintStyle(
+  TextStyle base, {
+  Color? color,
+  Paint? foreground,
+  List<Shadow>? shadows,
+}) {
+  return TextStyle(
+    color: color,
+    foreground: foreground,
+    shadows: shadows,
+    fontSize: base.fontSize,
+    fontWeight: base.fontWeight,
+    fontStyle: base.fontStyle,
+    letterSpacing: base.letterSpacing,
+    wordSpacing: base.wordSpacing,
+    height: base.height,
+    fontFamily: base.fontFamily,
+  );
+}
+
+_KaraokeLayout _buildKaraokeLayout({
   required List<LyricWord> words,
   required double maxWidth,
   required TextStyle style,
+  required _LyricsPalette palette,
   required TextDirection textDirection,
 }) {
   // Merge whitespace-only tokens into the previous word so spacing stays exact.
@@ -811,64 +990,86 @@ _KaraokeLayout _layoutKaraoke({
       fontWeight: bg ? FontWeight.w600 : style.fontWeight,
       height: bg ? 1.45 : (style.height ?? 1.34),
     );
-    final tp = TextPainter(
-      text: TextSpan(text: w.text, style: tokenStyle),
+    final baseColor = palette.unlit.withValues(alpha: bg ? palette.unlit.a * 0.72 : palette.unlit.a);
+    final litColor = palette.highlight.withValues(alpha: bg ? 0.70 : 1.0);
+    final basePainter = TextPainter(
+      text: TextSpan(text: w.text, style: _paintStyle(tokenStyle, color: baseColor)),
       textDirection: textDirection,
       maxLines: 1,
       textScaler: TextScaler.noScaling,
     )..layout();
-    if (x > 0 && x + tp.width > maxWidth) {
+    if (x > 0 && x + basePainter.width > maxWidth) {
       x = 0;
       y += lineHeight;
       lineHeight = 0;
     }
-    final rect = Rect.fromLTWH(x, y, tp.width, tp.height);
-    tokens.add(_KaraokeToken(word: w, rect: rect, painter: tp, background: bg));
-    x += tp.width;
-    lineHeight = math.max(lineHeight, tp.height);
+    final rect = Rect.fromLTWH(x, y, basePainter.width, basePainter.height);
+    final litPainter = TextPainter(
+      text: TextSpan(text: w.text, style: _paintStyle(tokenStyle, color: litColor)),
+      textDirection: textDirection,
+      maxLines: 1,
+      textScaler: TextScaler.noScaling,
+    )..layout();
+    tokens.add(_KaraokeToken(
+      word: w,
+      rect: rect,
+      style: tokenStyle,
+      background: bg,
+      basePainter: basePainter,
+      litPainter: litPainter,
+    ));
+    x += basePainter.width;
+    lineHeight = math.max(lineHeight, basePainter.height);
   }
-  final height = tokens.isEmpty ? 0.0 : y + lineHeight;
-  return _KaraokeLayout(tokens, height);
-}
-
-/// Builds a paint-only style (a [TextStyle] cannot carry both `color` and
-/// `foreground`, and `copyWith` cannot clear an existing color).
-TextStyle _paintStyle(
-  TextStyle base, {
-  Color? color,
-  Paint? foreground,
-  List<Shadow>? shadows,
-}) {
-  return TextStyle(
-    color: color,
-    foreground: foreground,
-    shadows: shadows,
-    fontSize: base.fontSize,
-    fontWeight: base.fontWeight,
-    fontStyle: base.fontStyle,
-    letterSpacing: base.letterSpacing,
-    wordSpacing: base.wordSpacing,
-    height: base.height,
-    fontFamily: base.fontFamily,
-  );
+  return _KaraokeLayout(tokens, tokens.isEmpty ? 0.0 : y + lineHeight);
 }
 
 class _KaraokePainter extends CustomPainter {
   _KaraokePainter({
     required this.layout,
-    required this.positionMs,
+    required this.clock,
     required this.palette,
     required this.textDirection,
-  });
+  }) : super(repaint: clock);
 
   final _KaraokeLayout layout;
-  final int positionMs;
+  final ValueListenable<int> clock;
   final _LyricsPalette palette;
   final TextDirection textDirection;
 
-  TextPainter _tp(String text, TextStyle style) {
+  // Liner-style sweep pacing: the highlight starts a little before the word
+  // onset, has a soft 10%-wide edge and finishes gliding just after the word
+  // ends, so consecutive words flow into each other without hard jumps.
+  static const double _swipeLeadRatio = 0.1;
+  static const double _swipeDurationRatio = 1.6;
+  static const double _sweepStart = -0.2;
+  static const double _sweepEnd = 1.4;
+  static const double _sweepWidth = 0.1;
+
+  TextPainter _buildGradientPainter(_KaraokeToken token, Color litColor, double solid, double clear) {
+    final rect = token.rect;
+    double alphaAt(double offset) => ((clear - offset) / (clear - solid)).clamp(0.0, 1.0);
+    final colors = <Color>[];
+    final stops = <double>[];
+    void addStop(double stop, double alpha) {
+      if (stops.isNotEmpty && stop <= stops.last) return;
+      stops.add(stop);
+      colors.add(litColor.withValues(alpha: alpha));
+    }
+
+    addStop(0.0, alphaAt(0));
+    if (solid > 0 && solid < 1) addStop(solid, 1.0);
+    if (clear > 0 && clear < 1) addStop(clear, 0.0);
+    addStop(1.0, alphaAt(1));
+    final shader = ui.Gradient.linear(
+      Offset(rect.left, 0),
+      Offset(rect.left + math.max(1.0, rect.width), 0),
+      colors,
+      stops,
+    );
+    final sweepStyle = _paintStyle(token.style, foreground: Paint()..shader = shader);
     return TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: token.word.text, style: sweepStyle),
       textDirection: textDirection,
       maxLines: 1,
       textScaler: TextScaler.noScaling,
@@ -878,72 +1079,84 @@ class _KaraokePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (layout.tokens.isEmpty) return;
+    final positionMs = clock.value;
 
-    // 1) Dim base layer for all tokens.
+    // 1) Dim base layer, cached per token.
     for (final t in layout.tokens) {
-      final baseStyle = _paintStyle(
-        t.painter.text!.style!,
-        color: palette.unlit.withValues(alpha: t.background ? palette.unlit.a * 0.72 : palette.unlit.a),
-      );
-      _tp(t.word.text, baseStyle).paint(canvas, t.rect.topLeft);
+      t.basePainter.paint(canvas, t.rect.topLeft);
     }
 
     // 2) Highlight layer.
     for (final t in layout.tokens) {
       final start = t.word.startMs;
-      final end = t.word.endMs;
       if (positionMs < start) continue;
+      final end = t.word.endMs;
       final duration = end - start;
       final elapsed = positionMs - start;
-      final frac = duration <= 0 ? 1.0 : (elapsed / duration).clamp(0.0, 1.0);
-      if (frac <= 0.001) continue;
-
-      final tokenStyle = t.painter.text!.style!;
-      final litColor = t.background
-          ? palette.highlight.withValues(alpha: 0.70)
-          : palette.highlight;
-
-      // Soft glow under the currently sung / just-sung word.
-      final justFinished = elapsed >= duration && elapsed - duration < 420;
-      final singing = elapsed < duration;
-      if (!t.background && (singing || justFinished)) {
-        final glowAlpha = singing ? 0.42 : 0.42 * (1 - (elapsed - duration) / 420);
-        final glowStyle = _paintStyle(
-          tokenStyle,
-          color: litColor.withValues(alpha: 0.001),
-          shadows: [
-            Shadow(color: palette.glow.withValues(alpha: glowAlpha), blurRadius: 9),
-            Shadow(color: litColor.withValues(alpha: glowAlpha * 0.7), blurRadius: 4),
-          ],
-        );
-        _tp(t.word.text, glowStyle).paint(canvas, t.rect.topLeft);
-      }
-
-      if (frac >= 0.999) {
-        _tp(t.word.text, _paintStyle(tokenStyle, color: litColor)).paint(canvas, t.rect.topLeft);
+      if (duration <= 0) {
+        t.litPainter.paint(canvas, t.rect.topLeft);
         continue;
       }
 
-      // Left-to-right gradient wipe across the current word.
-      final solid = (frac - 0.14).clamp(0.0, 1.0);
-      final clear = (frac + 0.06).clamp(solid, 1.0);
-      final rect = t.rect;
-      final shader = ui.Gradient.linear(
-        Offset(rect.left, 0),
-        Offset(rect.left + math.max(1.0, rect.width), 0),
-        [litColor, litColor, litColor.withValues(alpha: 0), litColor.withValues(alpha: 0)],
-        [0.0, solid, clear, 1.0],
-      );
-      final sweepStyle = _paintStyle(tokenStyle, foreground: Paint()..shader = shader);
-      _tp(t.word.text, sweepStyle).paint(canvas, rect.topLeft);
+      final swipeMs = duration * _swipeDurationRatio;
+      final swipeTime = math.min(elapsed + duration * _swipeLeadRatio, swipeMs);
+      final sweep = _sweepStart + (_sweepEnd - _sweepStart) * (swipeTime / swipeMs);
+      final solid = sweep;
+      final clear = sweep + _sweepWidth;
+      if (clear <= 0) continue;
+
+      final litColor = t.background ? palette.highlight.withValues(alpha: 0.70) : palette.highlight;
+
+      // Glow: long sustained words get the decaying bloom over most of their
+      // duration; shorter words get a subtle bloom while being sung.
+      double glowAlpha = 0;
+      double glowBlur = 0;
+      if (!t.background) {
+        if (duration > 1500) {
+          final glowMs = math.max(duration * 1.2, 1200.0);
+          if (elapsed < glowMs) {
+            final p = (elapsed / glowMs).clamp(0.0, 1.0);
+            final eased = 1 - math.pow(1 - p, 3).toDouble();
+            glowAlpha = 0.85 * (1 - eased);
+            glowBlur = 2 + 14 * (1 - eased);
+          }
+        } else if (elapsed < duration * 1.15) {
+          glowAlpha = 0.30;
+          glowBlur = 5;
+        }
+      }
+      if (glowAlpha > 0.01) {
+        final glowStyle = _paintStyle(
+          t.style,
+          color: litColor.withValues(alpha: 0.001),
+          shadows: [
+            Shadow(color: palette.glow.withValues(alpha: glowAlpha * 0.8), blurRadius: glowBlur),
+            Shadow(color: litColor.withValues(alpha: glowAlpha * 0.65), blurRadius: glowBlur * 0.45),
+          ],
+        );
+        final glowPainter = TextPainter(
+          text: TextSpan(text: t.word.text, style: glowStyle),
+          textDirection: textDirection,
+          maxLines: 1,
+          textScaler: TextScaler.noScaling,
+        )..layout();
+        glowPainter.paint(canvas, t.rect.topLeft);
+      }
+
+      if (solid >= 1.0) {
+        t.litPainter.paint(canvas, t.rect.topLeft);
+      } else {
+        _buildGradientPainter(t, litColor, solid, clear).paint(canvas, t.rect.topLeft);
+      }
     }
   }
 
   @override
   bool shouldRepaint(covariant _KaraokePainter oldDelegate) =>
-      oldDelegate.positionMs != positionMs ||
       oldDelegate.layout != layout ||
-      oldDelegate.palette != palette;
+      oldDelegate.palette != palette ||
+      oldDelegate.clock != clock ||
+      oldDelegate.textDirection != textDirection;
 }
 
 // ---------------------------------------------------------------------------
