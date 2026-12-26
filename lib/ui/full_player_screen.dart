@@ -11,7 +11,9 @@ import '../core/lyrics_service.dart';
 import '../core/models.dart';
 import '../data/downloads_controller.dart';
 import '../data/library_controller.dart';
+import '../data/settings_controller.dart';
 import '../player/audio_handler.dart';
+import 'fullscreen_lyrics_screen.dart';
 import 'theme.dart';
 import 'track_actions.dart';
 import 'widgets/cover_art.dart';
@@ -53,6 +55,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
   bool _lyricsLoading = false;
   bool _lyricsFailed = false;
   int _panelTab = 0; // 0 = queue, 1 = lyrics (wide layout)
+  StreamSubscription<LyricsResult?>? _lyricsSub;
 
   @override
   void didChangeDependencies() {
@@ -67,24 +70,44 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
     }
   }
 
-  Future<void> _loadLyrics(Track track, {bool force = false}) async {
+  @override
+  void dispose() {
+    _lyricsSub?.cancel();
+    super.dispose();
+  }
+
+  /// Subscribes to the lyrics stream: line-synced lyrics appear as soon as
+  /// they arrive, then automatically upgrade to word/syllable karaoke timing
+  /// if LiriQo or Better Lyrics can provide it.
+  void _loadLyrics(Track track, {bool force = false}) {
+    _lyricsSub?.cancel();
     setState(() {
       _lyricsLoading = true;
       _lyricsFailed = false;
     });
     final service = context.read<LyricsService>();
-    LyricsResult? result;
-    try {
-      result = await service.getLyrics(track, force: force);
-    } catch (_) {
-      result = null;
-    }
-    if (!mounted || _lyricsTrackId != track.videoId) return;
-    setState(() {
-      _lyrics = result;
-      _lyricsLoading = false;
-      _lyricsFailed = result == null;
-    });
+    _lyricsSub = service.watchLyrics(track, force: force).listen(
+      (result) {
+        if (!mounted || _lyricsTrackId != track.videoId) return;
+        setState(() {
+          if (result != null) {
+            _lyrics = result;
+            _lyricsLoading = false;
+            _lyricsFailed = false;
+          } else {
+            _lyricsLoading = false;
+            _lyricsFailed = _lyrics == null;
+          }
+        });
+      },
+      onError: (Object _) {
+        if (!mounted || _lyricsTrackId != track.videoId) return;
+        setState(() {
+          _lyricsLoading = false;
+          _lyricsFailed = _lyrics == null;
+        });
+      },
+    );
   }
 
   Future<void> _openQueueSheet() async {
@@ -118,7 +141,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
     if (track == null) return;
     // If the lyrics request failed silently, retry when the user opens the sheet.
     if (_lyricsTrackId == track.videoId && _lyricsFailed && !_lyricsLoading) {
-      unawaited(_loadLyrics(track, force: true));
+      _loadLyrics(track, force: true);
     }
     await showModalBottomSheet<void>(
       context: context,
@@ -149,6 +172,14 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Tam ekran canlı sözler',
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          openFullscreenLyrics(context);
+                        },
+                        icon: const Icon(Icons.open_in_full_rounded, size: 20),
+                      ),
+                      IconButton(
                         tooltip: 'Kapat',
                         onPressed: () => Navigator.of(sheetContext).pop(),
                         icon: const Icon(Icons.close_rounded),
@@ -159,7 +190,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                 Expanded(
                   child: ChangeNotifierProvider<AuraAudioHandler>.value(
                     value: handler,
-                    child: _SheetLyrics(track: track, service: service),
+                    child: _SheetLyrics(service: service),
                   ),
                 ),
               ],
@@ -443,6 +474,11 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                             active: false,
                             onTap: _openLyricsSheet,
                           ),
+                          _ActionIcon(
+                            icon: Icons.open_in_full_rounded,
+                            tooltip: 'Tam ekran canlı sözler',
+                            onTap: () => openFullscreenLyrics(context),
+                          ),
                           _DownloadAction(
                             track: track,
                             downloaded: downloaded,
@@ -576,6 +612,12 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                   selected: _panelTab == 1,
                   onTap: () => setState(() => _panelTab = 1),
                 ),
+                if (_panelTab == 1)
+                  IconButton(
+                    tooltip: 'Tam ekran canlı sözler',
+                    onPressed: () => openFullscreenLyrics(context),
+                    icon: Icon(Icons.open_in_full_rounded, size: 18, color: Colors.white.withValues(alpha: 0.78)),
+                  ),
               ],
             ),
           ),
@@ -633,6 +675,7 @@ class _LyricsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsController>();
     if (lyrics == null && loading) {
       return const LoadingView(label: 'Sözler aranıyor…');
     }
@@ -647,7 +690,11 @@ class _LyricsPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const Text('Şarkı sözü bulunamadı', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
               const SizedBox(height: 4),
-              Text('LRCLIB veya YouTube Music bu parça için söz döndürmedi.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: Colors.white.withValues(alpha: 0.6))),
+              Text(
+                'LiriQo, Better Lyrics, LRCLIB veya YouTube Music bu parça için söz döndürmedi.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, height: 1.35, color: Colors.white.withValues(alpha: 0.6)),
+              ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: onRetry,
@@ -667,7 +714,11 @@ class _LyricsPanel extends StatelessWidget {
         return LyricsView(
           lyrics: lyrics,
           position: snap.data ?? Duration.zero,
+          duration: handler.duration,
+          offset: Duration(milliseconds: settings.lyricsOffsetMs),
+          onOffsetChanged: (offset) => context.read<SettingsController>().setLyricsOffsetMs(offset.inMilliseconds),
           onSeek: (ms) => handler.seek(Duration(milliseconds: ms)),
+          onDark: true,
         );
       },
     );
@@ -675,9 +726,8 @@ class _LyricsPanel extends StatelessWidget {
 }
 
 class _SheetLyrics extends StatefulWidget {
-  const _SheetLyrics({required this.track, required this.service});
+  const _SheetLyrics({required this.service});
 
-  final Track track;
   final LyricsService service;
 
   @override
@@ -688,34 +738,67 @@ class _SheetLyricsState extends State<_SheetLyrics> {
   LyricsResult? _result;
   bool _loading = true;
   bool _failed = false;
+  String? _trackId;
+  StreamSubscription<LyricsResult?>? _sub;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Follow the player: if the queue advances while the sheet is open, load
+    // the new track's lyrics instead of showing the previous song's lines.
+    final track = context.watch<AuraAudioHandler>().current;
+    if (track != null && track.videoId != _trackId) {
+      _trackId = track.videoId;
+      _listen(track, fromDependencies: true);
+    }
   }
 
-  Future<void> _load({bool force = false}) async {
-    setState(() {
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  void _listen(Track track, {bool force = false, bool fromDependencies = false}) {
+    _sub?.cancel();
+    void reset() {
+      _result = null;
       _loading = true;
       _failed = false;
-    });
-    LyricsResult? r;
-    try {
-      r = await widget.service.getLyrics(widget.track, force: force);
-    } catch (_) {
-      r = null;
     }
-    if (!mounted) return;
-    setState(() {
-      _result = r;
-      _loading = false;
-      _failed = r == null;
-    });
+
+    if (fromDependencies) {
+      reset();
+    } else {
+      setState(reset);
+    }
+    _sub = widget.service.watchLyrics(track, force: force).listen(
+      (r) {
+        if (!mounted || _trackId != track.videoId) return;
+        setState(() {
+          if (r != null) {
+            _result = r;
+            _loading = false;
+            _failed = false;
+          } else {
+            _loading = false;
+            _failed = _result == null;
+          }
+        });
+      },
+      onError: (Object _) {
+        if (!mounted || _trackId != track.videoId) return;
+        setState(() {
+          _loading = false;
+          _failed = _result == null;
+        });
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings = context.watch<SettingsController>();
     if (_loading && _result == null) return const LoadingView(label: 'Sözler aranıyor…');
     if (_result == null) {
       return Center(
@@ -726,10 +809,19 @@ class _SheetLyricsState extends State<_SheetLyrics> {
             children: [
               Text('Şarkı sözü bulunamadı', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.onSurface)),
               const SizedBox(height: 4),
-              Text('LRCLIB veya YouTube Music bu parça için söz döndürmedi.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(
+                'LiriQo, Better Lyrics, LRCLIB veya YouTube Music bu parça için söz döndürmedi.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, height: 1.35, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                onPressed: _failed ? () => _load(force: true) : null,
+                onPressed: _failed
+                    ? () {
+                        final track = context.read<AuraAudioHandler>().current;
+                        if (track != null) _listen(track, force: true);
+                      }
+                    : null,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
                 label: const Text('Tekrar dene'),
               ),
@@ -739,13 +831,18 @@ class _SheetLyricsState extends State<_SheetLyrics> {
       );
     }
     final handler = context.watch<AuraAudioHandler>();
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return StreamBuilder<Duration>(
       stream: handler.positionStream,
       initialData: handler.position,
       builder: (context, snap) => LyricsView(
         lyrics: _result,
         position: snap.data ?? Duration.zero,
+        duration: handler.duration,
+        offset: Duration(milliseconds: settings.lyricsOffsetMs),
+        onOffsetChanged: (offset) => context.read<SettingsController>().setLyricsOffsetMs(offset.inMilliseconds),
         onSeek: (ms) => handler.seek(Duration(milliseconds: ms)),
+        onDark: dark,
       ),
     );
   }

@@ -13,6 +13,7 @@ class SettingsController extends ChangeNotifier {
     _autoplayRadio = _prefs.getBool('autoplayRadio') ?? true;
     _useYtDlp = _prefs.getBool('useYtDlp') ?? true;
     _themeMode = ThemeMode.values.firstWhere((m) => m.name == _prefs.getString('themeMode'), orElse: () => ThemeMode.dark);
+    _lyricsOffsetMs = (_prefs.getInt('lyricsOffsetMs') ?? 0).clamp(-10000, 10000);
   }
 
   final SharedPreferences _prefs;
@@ -23,6 +24,7 @@ class SettingsController extends ChangeNotifier {
   late bool _autoplayRadio;
   late bool _useYtDlp;
   late ThemeMode _themeMode;
+  late int _lyricsOffsetMs;
 
   AudioQuality get quality => _quality;
   String get hl => _hl;
@@ -30,6 +32,10 @@ class SettingsController extends ChangeNotifier {
   bool get autoplayRadio => _autoplayRadio;
   bool get useYtDlp => _useYtDlp;
   ThemeMode get themeMode => _themeMode;
+
+  /// Positive values delay lyric highlighting (lyrics show later), negative
+  /// values show them earlier. Persisted across sessions.
+  int get lyricsOffsetMs => _lyricsOffsetMs;
 
   bool get isDesktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
@@ -83,6 +89,14 @@ class SettingsController extends ChangeNotifier {
     _useYtDlp = value;
     notifyListeners();
     await _prefs.setBool('useYtDlp', value);
+  }
+
+  Future<void> setLyricsOffsetMs(int value) async {
+    final clamped = value.clamp(-10000, 10000);
+    if (_lyricsOffsetMs == clamped) return;
+    _lyricsOffsetMs = clamped;
+    notifyListeners();
+    await _prefs.setInt('lyricsOffsetMs', clamped);
   }
 
   Future<void> setThemeMode(ThemeMode value) async {

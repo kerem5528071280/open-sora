@@ -108,9 +108,29 @@ Future<void> main() async {
       );
       check('stream info (m4a download)', (probeM4a.statusCode == 200 || probeM4a.statusCode == 206) && m4a.contentLength > 0, 'itag=${m4a.itag} ${m4a.mimeType} ${m4a.bitrate}kbps clen=${m4a.contentLength} http=${probeM4a.statusCode} bytes=${probeM4a.bodyBytes.length}');
 
-      // 8) Lyrics service (LRCLIB first, YT Music fallback)
+      // 8) Lyrics service (LRCLIB fast line-sync → LiriQo/Better Lyrics upgrade → YT Music fallback)
       final lyr = await lyrics.getLyrics(seed);
-      check('lyrics service', lyr != null && lyr.lines.isNotEmpty, lyr == null ? 'none' : '${lyr.lines.length} lines, synced=${lyr.isSynced}, source=${lyr.source}');
+      check('lyrics service', lyr != null && lyr.lines.isNotEmpty, lyr == null ? 'none' : '${lyr.lines.length} lines, level=${lyr.syncLevel.name}, synced=${lyr.isSynced}, source=${lyr.source}');
+
+      // 8b) Lyrics stream emits a usable result; word/syllable timing is used
+      // whenever a rich provider has it (availability varies by track).
+      final streamEvents = await lyrics
+          .watchLyrics(
+            const Track(
+              videoId: 'WQvqf1lLQws',
+              title: 'Sebebi Yar',
+              artists: [ArtistRef(name: 'BLOK3')],
+              duration: Duration(milliseconds: 186501),
+            ),
+            force: true,
+          )
+          .toList();
+      final streamLyr = streamEvents.whereType<LyricsResult>().lastOrNull;
+      check(
+        'lyrics stream',
+        streamLyr != null && streamLyr.lines.isNotEmpty,
+        streamEvents.map((r) => r == null ? 'null' : '${r.syncLevel.name}:${r.source}(${r.lines.length})').join(' → '),
+      );
 
       // 9) Parse an LRC sample
       final sample = parseLrc('[00:12.34] first line\n[00:15.5][00:20.000] repeated line\n[ar:Test]');

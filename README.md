@@ -11,7 +11,7 @@
 - **Reklamsız müzik akışı** — YouTube Music kataloğunda arama, ana sayfa, sanatçı, albüm, çalma listesi ve radyo.
 - **Kesintisiz çalma** — sıra yönetimi (yeniden sıralama, silme), karıştır, tekrar, sonraki/önceki, sürükleyerek ileri/geri sarma.
 - **Arka planda çalma** — Android'de medya bildirimi ve kilit ekranı kontrolleri (`audio_service`), masaüstünde mini oynatıcı ve tam ekran oynatıcı.
-- **Şarkı sözleri** — zaman damgalı (senkron) veya düz metin; LRCLIB ve YouTube Music Musicans kaynaklarından.
+- **Canlı şarkı sözleri** — karaoke tarzı kelime/hece kelime akan sözler, otomatik yükseltilen kaynaklar, söz kayması ayarı, enstrümantal ara göstergesi ve tam ekran söz ekranı.
 - **Otomatik radyo** — sıradaki parçalar azalınca benzer şarkılarla sıra kendiliğinden devam eder.
 - **Kitaplık** — beğenilenler, yerel çalma listeleri (oluşturma, ad değiştirme, silme, şarkı ekleme/çıkarma), son çalınanlar, arama geçmişi.
 - **Çevrimdışı indirme** — parçaları cihaza indir, internet olmadan çal; indirme ilerlemesi ve boyut takibi.
@@ -19,6 +19,24 @@
 - **Duyarlı arayüz** — telefonda alt gezinme çubuğu, masaüstünde yan gezinme rayı.
 
 ![OpenSora oynatıcı](docs/screenshot-player.png)
+
+## Canlı şarkı sözleri
+
+![OpenSora canlı sözler](docs/screenshot-live-lyrics.png)
+
+- **Karaoke akışı:** aktif satırda söylenen kelimeler soldan sağa yumuşak bir geçişle beyazlaşır, o an söylenen kelime hafifçe parlar; söylenmemiş kelimeler soluk kalır, geçmiş satırlar geri çekilir.
+- **Kelime/hece seviyesi:** TTML ve zenginleştirilmiş LRC'deki gerçek kelime/hece zamanlamaları kullanılır. Yalnızca satır zamanlaması olan sözlerde bile kelimeler satır süresine oranlanarak kelime kelime akar.
+- **Otomatik yükseltme:** önce hızlı satır-senkron kaynak (LRCLIB) gösterilir; LiriQo (video kimliğine göre kelime/hece) ve Better Lyrics (TTML, hece) arka planda yanıt verirse sözler kendiliğinden daha ayrıntılı zamanlamaya yükseltilir. Son çare YouTube Music'in düz sözleridir. Sağlayıcıların başına eklediği "Lyrics by / Composed by" gibi kredi satırları ayıklanır.
+- **Senkron rozeti ve kaynak:** araç çubuğunda gerçek zamanlama seviyesi (`Düz metin`, `Satır satır`, `Kelime kelime`, `Hece hece`) ve aktif kaynak görünür.
+- **Akış takibi:** aktif satır ekranın ~%36 hizasına yumuşakça kaydırılır. Kullanıcı listeyi kaydırınca takip duraklar; 4 saniye sonra ya da **Canlı akışa dön** düğmesiyle devam eder.
+- **Dokunarak atlama:** herhangi bir satıra, aktif satırda ise kelimeye dokunmak o ana atlar.
+- **Enstrümantal aralar:** giriş ve satır aralarındaki uzun boşluklarda hareketli ekolayzer çubuklarıyla `Enstrümantal giriş` / `Enstrümantal ara` göstergesi çıkar.
+- **Söz kayması:** araç çubuğundaki `−` / `+` düğmeleri sözleri 0,2 saniyelik adımlarla öne/geriye alır (en fazla ±10 sn); değere dokunmak sıfırlar. Ayar oturumlar arasında korunur.
+- **Tam ekran canlı sözler:** tam oynatıcıdaki büyüteç simgesi veya söz sayfasındaki genişlet düğmesiyle açılır; büyük tipografi, albüm renklerinden yavaşça hareket eden ortam arka planı ve minimal oynatma kontrolleri sunar.
+
+![OpenSora tam ekran sözler](docs/screenshot-lyrics.png)
+
+Söz sağlayıcıları ve atıflar: [LRCLIB](https://lrclib.net), [LiriQo](https://github.com/AlFarrizi-Studio/LiriQo) ve [Better Lyrics](https://better-lyrics.boidu.dev/) (TTML). Canlı söz akışı fikri [Liner](https://tryliner.fun)'dan esinlenmiştir; bu projedeki uygulama özgün Flutter koduyla yazılmıştır. Söz isteklerinde yalnızca parça başlığı/sanatçısı/süresi veya YouTube video kimliği ilgili sağlayıcıya gönderilir; hesap gerekmez.
 
 ## Platformlar
 
@@ -35,6 +53,7 @@ OpenSora hesap gerektirmez, reklam veya izleme gömmez:
 - **Gözatma, arama ve radyo:** YouTube Music'in genel InnerTube `WEB_REMIX` uç noktaları.
 - **Akış adresleri:** `VISIONOS` istemcisi birincil, `IOS` istemcisi yedek; masaüstünde isteğe bağlı **yt-dlp** yedeği.
 - **Sınırlı aralık proxy'si:** googlevideo bazen açık uçlu (`Range: bytes=0-`) ve 1 MB'tan büyük istekleri 403 ile reddeder. OpenSora, oynatıcıya yerel bir döngü (loopback) HTTP sunucusu üzerinden kesintisiz akış sunar ve arka planda 1.000.000 baytlık sınırlı aralıklarla parça parça indirir. İndirmeler de aynı yöntemi kullanır.
+- **Sözler:** LRCLIB hızlı yol; LiriQo `/v1/lyrics?v=<videoId>` ve Better Lyrics `/getLyrics` zengin (kelime/hece) kaynaklar; YouTube Music düz metin yedeği. Yanıtlar LRCLIB için 1 saat, kelime/hece seviyesi için 6 saat bellekte önbelleklenir.
 - **Yereldepolama:** kitaplık ve ayarlar uygulama destek dizininde JSON/SharedPreferences olarak tutulur.
 
 ## Kurulum
@@ -88,7 +107,7 @@ sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 
 ```bash
 flutter analyze          # statik analiz
-flutter test             # birim testleri (biçimlendirme, LRC ayrıştırma)
+flutter test             # birim + widget testleri (biçimlendirme, LRC/enhanced LRC/TTML ayrıştırma, canlı söz görünümü)
 dart run tool/smoke.dart # canlı API uçtan uca duman testi (ağ gerektirir)
 
 # Uygulama simgesini yeniden üret
@@ -100,11 +119,12 @@ dart run flutter_launcher_icons
 
 ```
 lib/
-  core/      # modeller, InnerTube istemcisi, akış çözücü, parçalı medya proxy'si, sözler
-  data/      # kitaplık, ayarlar, indirmeler denetleyicileri
+  core/      # modeller, InnerTube istemcisi, akış çözücü, parçalı medya proxy'si, söz ayrıştırıcıları/servisi
+  data/      # kitaplık, ayarlar (söz kayması dahil), indirmeler denetleyicileri
   player/    # audio_service / just_audio oynatma işleyicisi
-  ui/        # ekranlar, bileşenler, tema
+  ui/        # ekranlar (tam ekran canlı sözler dahil), bileşenler, tema
 tool/        # duman testi ve simge üretici
+test/        # birim ve widget testleri
 linux/ android/ windows/  # platform başlatıcıları
 ```
 
