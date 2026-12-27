@@ -983,7 +983,19 @@ _KaraokeLayout _buildKaraokeLayout({
   var y = 0.0;
   var lineHeight = 0.0;
   final baseSize = style.fontSize ?? 21.0;
-  for (final w in cleaned) {
+
+  // Build measured draft tokens, remembering where a new word begins so
+  // syllables of the same word never get split across lines.
+  final drafts = <_KaraokeDraft>[];
+  var startOfWord = true;
+  for (var i = 0; i < cleaned.length; i++) {
+    final w = cleaned[i];
+    if (i > 0) {
+      final prev = cleaned[i - 1];
+      final prevEndsSpace = RegExp(r'\s$').hasMatch(prev.text);
+      final startsSpace = RegExp(r'^\s').hasMatch(w.text);
+      startOfWord = prevEndsSpace || startsSpace;
+    }
     final bg = w.background;
     final tokenStyle = style.copyWith(
       fontSize: bg ? baseSize * 0.78 : baseSize,
@@ -998,30 +1010,77 @@ _KaraokeLayout _buildKaraokeLayout({
       maxLines: 1,
       textScaler: TextScaler.noScaling,
     )..layout();
-    if (x > 0 && x + basePainter.width > maxWidth) {
-      x = 0;
-      y += lineHeight;
-      lineHeight = 0;
-    }
-    final rect = Rect.fromLTWH(x, y, basePainter.width, basePainter.height);
     final litPainter = TextPainter(
       text: TextSpan(text: w.text, style: _paintStyle(tokenStyle, color: litColor)),
       textDirection: textDirection,
       maxLines: 1,
       textScaler: TextScaler.noScaling,
     )..layout();
-    tokens.add(_KaraokeToken(
+    drafts.add(_KaraokeDraft(
       word: w,
-      rect: rect,
       style: tokenStyle,
       background: bg,
       basePainter: basePainter,
       litPainter: litPainter,
+      startsWord: startOfWord,
     ));
-    x += basePainter.width;
-    lineHeight = math.max(lineHeight, basePainter.height);
+  }
+
+  var i = 0;
+  while (i < drafts.length) {
+    final groupStart = i;
+    var groupWidth = 0.0;
+    while (i < drafts.length && (i == groupStart || !drafts[i].startsWord)) {
+      groupWidth += drafts[i].basePainter.width;
+      i++;
+    }
+    final groupEnd = i;
+    if (x > 0 && x + groupWidth > maxWidth && groupWidth <= maxWidth) {
+      x = 0;
+      y += lineHeight;
+      lineHeight = 0;
+    }
+    final allowIntraGroupWrap = groupWidth > maxWidth;
+    for (var j = groupStart; j < groupEnd; j++) {
+      final d = drafts[j];
+      final width = d.basePainter.width;
+      if (allowIntraGroupWrap && x > 0 && x + width > maxWidth) {
+        x = 0;
+        y += lineHeight;
+        lineHeight = 0;
+      }
+      final rect = Rect.fromLTWH(x, y, width, d.basePainter.height);
+      tokens.add(_KaraokeToken(
+        word: d.word,
+        rect: rect,
+        style: d.style,
+        background: d.background,
+        basePainter: d.basePainter,
+        litPainter: d.litPainter,
+      ));
+      x += width;
+      lineHeight = math.max(lineHeight, d.basePainter.height);
+    }
   }
   return _KaraokeLayout(tokens, tokens.isEmpty ? 0.0 : y + lineHeight);
+}
+
+class _KaraokeDraft {
+  _KaraokeDraft({
+    required this.word,
+    required this.style,
+    required this.background,
+    required this.basePainter,
+    required this.litPainter,
+    required this.startsWord,
+  });
+
+  final LyricWord word;
+  final TextStyle style;
+  final bool background;
+  final TextPainter basePainter;
+  final TextPainter litPainter;
+  final bool startsWord;
 }
 
 class _KaraokePainter extends CustomPainter {
