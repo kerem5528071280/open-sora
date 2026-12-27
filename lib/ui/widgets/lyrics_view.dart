@@ -39,6 +39,7 @@ class LyricsView extends StatefulWidget {
     this.onDark,
     this.showToolbar = true,
     this.fontScale = 1.0,
+    this.lineSpacing = 1.0,
   });
 
   final LyricsResult? lyrics;
@@ -66,6 +67,9 @@ class LyricsView extends StatefulWidget {
 
   /// Scales lyric typography (e.g. 1.3 for the fullscreen lyrics screen).
   final double fontScale;
+
+  /// Multiplies the vertical padding around each lyric line for airier layouts.
+  final double lineSpacing;
 
   @override
   State<LyricsView> createState() => _LyricsViewState();
@@ -293,6 +297,7 @@ class _LyricsViewState extends State<LyricsView> with SingleTickerProviderStateM
           palette: palette,
           baseStyle: baseStyle,
           fontScale: widget.fontScale,
+          lineSpacing: widget.lineSpacing,
           onSeekMs: synced && widget.onSeek != null ? widget.onSeek : null,
         ),
       ));
@@ -704,6 +709,7 @@ class _LyricLineTile extends StatelessWidget {
     required this.palette,
     required this.baseStyle,
     required this.fontScale,
+    this.lineSpacing = 1.0,
     this.onSeekMs,
   });
 
@@ -722,6 +728,7 @@ class _LyricLineTile extends StatelessWidget {
   final _LyricsPalette palette;
   final TextStyle baseStyle;
   final double fontScale;
+  final double lineSpacing;
   final ValueChanged<int>? onSeekMs;
 
   double get _baseFontSize => (baseStyle.fontSize ?? 17.5) * fontScale;
@@ -761,7 +768,7 @@ class _LyricLineTile extends StatelessWidget {
           onSeekMs: onSeekMs,
         );
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: EdgeInsets.symmetric(vertical: 8 * lineSpacing),
           child: TweenAnimationBuilder<double>(
             key: ValueKey<int>(start),
             tween: Tween<double>(begin: 0, end: 1),
@@ -792,7 +799,7 @@ class _LyricLineTile extends StatelessWidget {
     );
     final seekable = synced && onSeekMs != null && startMs != null;
     final content = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6.5),
+      padding: EdgeInsets.symmetric(vertical: 6.5 * lineSpacing),
       child: AnimatedDefaultTextStyle(
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOut,

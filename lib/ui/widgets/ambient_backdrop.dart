@@ -21,6 +21,7 @@ class AmbientBackdrop extends StatefulWidget {
     required this.effectsEnabled,
     this.intensity = 1.0,
     this.showWave = true,
+    this.darkness = 0.0,
   });
 
   final String trackId;
@@ -34,6 +35,9 @@ class AmbientBackdrop extends StatefulWidget {
 
   /// Draws the flowing wave ribbons near the bottom.
   final bool showWave;
+
+  /// Extra black veil over the ambient layer (0 = vivid, higher = calmer).
+  final double darkness;
 
   @override
   State<AmbientBackdrop> createState() => _AmbientBackdropState();
@@ -150,6 +154,10 @@ class _AmbientBackdropState extends State<AmbientBackdrop> with SingleTickerProv
               ),
               child: const SizedBox.expand(),
             ),
+          ),
+        if (widget.darkness > 0)
+          IgnorePointer(
+            child: ColoredBox(color: Colors.black.withValues(alpha: widget.darkness.clamp(0.0, 1.0))),
           ),
         // Readability vignette so controls and text always stay crisp.
         const IgnorePointer(

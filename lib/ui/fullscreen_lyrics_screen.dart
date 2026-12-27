@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -122,6 +123,8 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
     Track track, {
     required double fontScale,
     required EdgeInsets padding,
+    bool showToolbar = true,
+    double lineSpacing = 1.0,
   }) {
     final lyrics = _lyrics;
     if (lyrics == null) {
@@ -180,7 +183,9 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
           onOffsetChanged: (offset) => context.read<SettingsController>().setLyricsOffsetMs(offset.inMilliseconds),
           onSeek: (ms) => handler.seek(Duration(milliseconds: ms)),
           onDark: true,
+          showToolbar: showToolbar,
           fontScale: fontScale,
+          lineSpacing: lineSpacing,
           padding: padding,
         );
       },
@@ -226,7 +231,9 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
             fallbackGradient: playerGradient(track.videoId),
             playing: playing,
             effectsEnabled: effectsEnabled,
-            intensity: 1.15,
+            intensity: isWide ? 0.82 : 0.95,
+            showWave: false,
+            darkness: isWide ? 0.44 : 0.30,
           ),
           SafeArea(
             child: isWide
@@ -254,10 +261,12 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
           playing: playing,
           effectsEnabled: effectsEnabled,
           onToggleEffects: () => context.read<SettingsController>().setVisualEffects(!effectsEnabled),
+          offsetMs: settings.lyricsOffsetMs,
+          onOffsetChange: (ms) => context.read<SettingsController>().setLyricsOffsetMs(ms),
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 2, 24, 26),
+            padding: const EdgeInsets.fromLTRB(28, 0, 26, 24),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -265,7 +274,7 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
                   flex: 5,
                   child: _FullscreenNowPlaying(track: track, handler: handler),
                 ),
-                const SizedBox(width: 24),
+                const SizedBox(width: 30),
                 Expanded(
                   flex: 6,
                   child: _lyricsPanel(
@@ -274,7 +283,9 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
                     settings,
                     track,
                     fontScale: 1.6,
-                    padding: const EdgeInsets.fromLTRB(4, 8, 18, 88),
+                    lineSpacing: 1.72,
+                    showToolbar: false,
+                    padding: const EdgeInsets.fromLTRB(4, 6, 20, 96),
                   ),
                 ),
               ],
@@ -307,6 +318,7 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
             settings,
             track,
             fontScale: 1.48,
+            lineSpacing: 1.32,
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 44),
           ),
         ),
@@ -317,7 +329,7 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
 }
 
 /// Album art, title, seek bar and transport controls shown on the left side of
-/// the wide fullscreen lyrics stage.
+/// the wide fullscreen lyrics stage, aligned to the artwork width.
 class _FullscreenNowPlaying extends StatelessWidget {
   const _FullscreenNowPlaying({required this.track, required this.handler});
 
@@ -331,14 +343,14 @@ class _FullscreenNowPlaying extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final artSize = math
-            .min(constraints.maxWidth * 0.80, math.min(constraints.maxHeight * 0.56, 380.0))
-            .clamp(160.0, 380.0)
+            .min(constraints.maxWidth * 0.88, math.min(constraints.maxHeight * 0.55, 380.0))
+            .clamp(170.0, 380.0)
             .toDouble();
         return Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SizedBox(
+              width: artSize,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -361,21 +373,21 @@ class _FullscreenNowPlaying extends StatelessWidget {
                         width: artSize,
                         height: artSize,
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.07), width: 1),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.48),
-                              blurRadius: 44,
-                              offset: const Offset(0, 22),
+                              color: Colors.black.withValues(alpha: 0.50),
+                              blurRadius: 36,
+                              offset: const Offset(0, 18),
                             ),
                           ],
                         ),
-                        child: CoverArt(url: track.thumbnail, size: artSize, radius: 19),
+                        child: CoverArt(url: track.thumbnail, size: artSize, radius: 11),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   Row(
                     children: [
                       Expanded(
@@ -403,38 +415,48 @@ class _FullscreenNowPlaying extends StatelessWidget {
                                 track.title,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, height: 1.2, letterSpacing: -0.3),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.2,
+                                  letterSpacing: -0.25,
+                                ),
                               ),
-                              const SizedBox(height: 5),
+                              const SizedBox(height: 4),
                               Text(
                                 track.artistLine,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 14.5, fontWeight: FontWeight.w500),
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.62),
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       PressScale(
                         scale: 0.9,
                         child: Tooltip(
                           message: liked ? 'Beğeniyi kaldır' : 'Beğen',
                           child: Material(
-                            color: Colors.white.withValues(alpha: 0.10),
-                            shape: const CircleBorder(),
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
-                              customBorder: const CircleBorder(),
+                              borderRadius: BorderRadius.circular(10),
                               onTap: () => library.toggleLike(track),
                               child: SizedBox(
-                                width: 46,
-                                height: 46,
+                                width: 36,
+                                height: 36,
                                 child: Icon(
                                   liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                  color: liked ? const Color(0xFFFF6B9A) : Colors.white.withValues(alpha: 0.9),
-                                  size: 24,
+                                  color: liked ? const Color(0xFFFF6B9A) : Colors.white.withValues(alpha: 0.82),
+                                  size: 19,
                                 ),
                               ),
                             ),
@@ -443,10 +465,15 @@ class _FullscreenNowPlaying extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  PlayerSeekBar(handler: handler, fallbackDuration: track.duration),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
+                  PlayerSeekBar(handler: handler, fallbackDuration: track.duration, minimal: true),
+                  const SizedBox(height: 4),
                   _FullscreenWideTransport(handler: handler),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: math.min(artSize * 0.64, 240),
+                    child: _VolumeControl(handler: handler),
+                  ),
                 ],
               ),
             ),
@@ -457,6 +484,12 @@ class _FullscreenNowPlaying extends StatelessWidget {
   }
 }
 
+String _formatOffset(int ms) {
+  if (ms == 0) return '0.0 sn';
+  final sign = ms > 0 ? '+' : '−';
+  return '$sign${(ms.abs() / 1000).toStringAsFixed(1)} sn';
+}
+
 class _FullscreenTopBar extends StatelessWidget {
   const _FullscreenTopBar({
     required this.track,
@@ -464,6 +497,8 @@ class _FullscreenTopBar extends StatelessWidget {
     required this.effectsEnabled,
     required this.onToggleEffects,
     this.wide = false,
+    this.offsetMs = 0,
+    this.onOffsetChange,
   });
 
   final Track track;
@@ -471,6 +506,8 @@ class _FullscreenTopBar extends StatelessWidget {
   final bool effectsEnabled;
   final VoidCallback onToggleEffects;
   final bool wide;
+  final int offsetMs;
+  final ValueChanged<int>? onOffsetChange;
 
   @override
   Widget build(BuildContext context) {
@@ -482,30 +519,11 @@ class _FullscreenTopBar extends StatelessWidget {
             IconButton(
               tooltip: 'Kapat',
               onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 32),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 30),
             ),
             Expanded(
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const BrandGlyph(size: 18),
-                      const SizedBox(width: 8),
-                      const Text('OpenSora', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: -0.1)),
-                      const SizedBox(width: 6),
-                      Text('• Canlı Sözler', style: TextStyle(color: Colors.white.withValues(alpha: 0.68), fontSize: 12.5, fontWeight: FontWeight.w500)),
-                      const SizedBox(width: 8),
-                      PlayingBars(size: 11, color: Colors.white.withValues(alpha: 0.78), playing: playing),
-                    ],
-                  ),
-                ),
+                child: _TopPill(playing: playing, offsetMs: offsetMs, onOffsetChange: onOffsetChange),
               ),
             ),
             _EffectsToggleButton(effectsEnabled: effectsEnabled, onToggle: onToggleEffects),
@@ -556,6 +574,105 @@ class _FullscreenTopBar extends StatelessWidget {
   }
 }
 
+/// Minimal dark pill at the top centre of the fullscreen lyrics stage:
+/// brand, subtle playing icon and compact lyric offset controls.
+class _TopPill extends StatelessWidget {
+  const _TopPill({required this.playing, required this.offsetMs, this.onOffsetChange});
+
+  final bool playing;
+  final int offsetMs;
+  final ValueChanged<int>? onOffsetChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final canOffset = onOffsetChange != null;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: PlayingBars(size: 14, color: Colors.white.withValues(alpha: 0.88), playing: playing),
+            ),
+            const SizedBox(width: 7),
+            const Text(
+              'OpenSora',
+              style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.1),
+            ),
+            if (canOffset) ...[
+              const SizedBox(width: 8),
+              Container(width: 1, height: 14, color: Colors.white.withValues(alpha: 0.16)),
+              const SizedBox(width: 3),
+              _PillIconButton(
+                icon: Icons.remove_rounded,
+                tooltip: 'Sözleri öne al (−0.2 sn)',
+                onTap: () => onOffsetChange!((offsetMs - 200).clamp(-10000, 10000)),
+              ),
+              Tooltip(
+                message: 'Söz kayması — sıfırlamak için dokun',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onOffsetChange!(0),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    child: Text(
+                      _formatOffset(offsetMs),
+                      style: TextStyle(
+                        color: offsetMs == 0 ? Colors.white.withValues(alpha: 0.75) : Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              _PillIconButton(
+                icon: Icons.add_rounded,
+                tooltip: 'Sözleri geriye al (+0.2 sn)',
+                onTap: () => onOffsetChange!((offsetMs + 200).clamp(-10000, 10000)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PillIconButton extends StatelessWidget {
+  const _PillIconButton({required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        radius: 14,
+        onTap: onTap,
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: Icon(icon, size: 15, color: Colors.white.withValues(alpha: 0.78)),
+        ),
+      ),
+    );
+  }
+}
+
 class _EffectsToggleButton extends StatelessWidget {
   const _EffectsToggleButton({required this.effectsEnabled, required this.onToggle});
 
@@ -599,47 +716,175 @@ class _FullscreenWideTransport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const activeColor = Color(0xFFFF8FCB);
-    final inactive = Colors.white.withValues(alpha: 0.76);
+    final inactive = Colors.white.withValues(alpha: 0.55);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
           tooltip: handler.shuffleEnabled ? 'Karıştırmayı kapat' : 'Karıştır',
-          iconSize: 24,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+          iconSize: 22,
           onPressed: handler.toggleShuffle,
-          icon: Icon(Icons.shuffle_rounded, color: handler.shuffleEnabled ? activeColor : inactive),
+          icon: Icon(Icons.shuffle_rounded, color: handler.shuffleEnabled ? Colors.white : inactive),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 8),
         IconButton(
           tooltip: 'Önceki',
-          iconSize: 34,
-          color: Colors.white,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          iconSize: 30,
           onPressed: handler.previous,
-          icon: const Icon(Icons.skip_previous_rounded),
-        ),
-        const SizedBox(width: 10),
-        _RoundPlayButton(handler: handler, size: 64, iconSize: 38),
-        const SizedBox(width: 10),
-        IconButton(
-          tooltip: 'Sonraki',
-          iconSize: 34,
-          color: Colors.white,
-          onPressed: handler.next,
-          icon: const Icon(Icons.skip_next_rounded),
+          icon: Icon(Icons.skip_previous_rounded, color: Colors.white.withValues(alpha: 0.88)),
         ),
         const SizedBox(width: 6),
+        _MinimalPlayButton(handler: handler),
+        const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Sonraki',
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          iconSize: 30,
+          onPressed: handler.next,
+          icon: Icon(Icons.skip_next_rounded, color: Colors.white.withValues(alpha: 0.88)),
+        ),
+        const SizedBox(width: 8),
         IconButton(
           tooltip: switch (handler.repeatMode) {
             PlayRepeatMode.off => 'Tekrar kapalı',
             PlayRepeatMode.all => 'Tümünü tekrarla',
             PlayRepeatMode.one => 'Bir şarkıyı tekrarla',
           },
-          iconSize: 24,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+          iconSize: 22,
           onPressed: handler.cycleRepeatMode,
           icon: Icon(
             handler.repeatMode == PlayRepeatMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-            color: handler.repeatMode == PlayRepeatMode.off ? inactive : activeColor,
+            color: handler.repeatMode == PlayRepeatMode.off ? inactive : Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MinimalPlayButton extends StatelessWidget {
+  const _MinimalPlayButton({required this.handler});
+
+  final AuraAudioHandler handler;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder(
+      stream: handler.playerStateStream,
+      builder: (context, snapshot) {
+        final state = snapshot.data;
+        final playing = state != null ? state.playing : handler.isPlaying;
+        return PressScale(
+          scale: 0.88,
+          child: Tooltip(
+            message: playing ? 'Duraklat' : 'Çal',
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: handler.togglePlayPause,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.6, end: 1).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: Icon(
+                        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        key: ValueKey<bool>(playing),
+                        size: 38,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _VolumeControl extends StatefulWidget {
+  const _VolumeControl({required this.handler});
+
+  final AuraAudioHandler handler;
+
+  @override
+  State<_VolumeControl> createState() => _VolumeControlState();
+}
+
+class _VolumeControlState extends State<_VolumeControl> {
+  late double _value;
+  bool _dragging = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.handler.volume.clamp(0.0, 1.0);
+  }
+
+  @override
+  void didUpdateWidget(covariant _VolumeControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_dragging) _value = widget.handler.volume.clamp(0.0, 1.0);
+  }
+
+  IconData get _icon {
+    if (_value <= 0.001) return Icons.volume_off_rounded;
+    if (_value < 0.5) return Icons.volume_down_rounded;
+    return Icons.volume_up_rounded;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(_icon, size: 19, color: Colors.white.withValues(alpha: 0.78)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3.5,
+              activeTrackColor: Colors.white.withValues(alpha: 0.9),
+              inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
+              thumbColor: Colors.white,
+              overlayColor: Colors.white.withValues(alpha: 0.10),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+              padding: EdgeInsets.zero,
+            ),
+            child: Slider(
+              value: _value,
+              onChanged: (v) {
+                setState(() => _value = v);
+                widget.handler.setVolume(v);
+              },
+              onChangeStart: (_) => _dragging = true,
+              onChangeEnd: (v) {
+                _dragging = false;
+                widget.handler.setVolume(v);
+              },
+            ),
           ),
         ),
       ],

@@ -43,7 +43,7 @@
 - **Dokunarak atlama:** herhangi bir satıra, aktif satırda ise kelimeye dokunmak o ana atlar.
 - **Enstrümantal aralar:** giriş ve satır aralarındaki uzun boşluklarda hareketli ekolayzer çubuklarıyla `Enstrümantal giriş` / `Enstrümantal ara` göstergesi çıkar.
 - **Söz kayması:** araç çubuğundaki `−` / `+` düğmeleri sözleri 0,2 saniyelik adımlarla öne/geriye alır (en fazla ±10 sn); değere dokunmak sıfırlar. Ayar oturumlar arasında korunur.
-- **Tam ekran canlı sözler:** Geniş ekranda Liner tarzı iki sütunlu sahne — solda büyük albüm kapağı, başlık/sanatçı, beğeni, sürüklenebilir ilerleme çubuğu ve karıştır/önceki/oynat/sonraki/tekrar kontrolleri; sağda çok daha büyük tipografili (aktif satır ~33px) akışkan karaoke sözleri. Üstte "OpenSora • Canlı Sözler" hapı ve efekt düğmesi bulunur. Telefon/portre düzeninde büyütülmüş tek sütunlu söz görünümü ve alt oynatma kontrolleri korunur.
+- **Tam ekran canlı sözler:** Geniş ekranda Liner tarzı sade, koyu tonlu iki sütunlu sahne — solda albüm kapağı (Hero uçuşu), başlık/sanatçı, köşeli cam beğeni düğmesi, ince ilerleme çubuğu, çizgi ikonlu minimal oynatma kontrolleri (karıştır, önceki, oynat/duraklat, sonraki, tekrar) ve ses düzeyi; sağda çok büyük, ferah aralıklı ve kelime kelime akan karaoke sözleri. Üst ortada koyu cam "OpenSora" hapı ve kompakt söz kayması (`−` / `+` / sıfırla), sağda efekt düğmesi bulunur. Arka plandaki albüm paletli aurora, parçacıklar ve yumuşak ışık geçişleri sade kalacak şekilde karartılmıştır; efektler kapatılınca tamamen durur. Telefon/portre düzeninde büyütülmüş tek sütunlu söz görünümü korunur.
 
 ![OpenSora tam ekran sözler](docs/screenshot-lyrics.png)
 

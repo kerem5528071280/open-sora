@@ -9,10 +9,13 @@ import '../../player/audio_handler.dart';
 /// Glides between the player's coarse position ticks and jumps directly with
 /// the finger while dragging.
 class PlayerSeekBar extends StatefulWidget {
-  const PlayerSeekBar({super.key, required this.handler, this.fallbackDuration});
+  const PlayerSeekBar({super.key, required this.handler, this.fallbackDuration, this.minimal = false});
 
   final AuraAudioHandler handler;
   final Duration? fallbackDuration;
+
+  /// Slimmer thumb/track/labels used on the fullscreen lyrics stage.
+  final bool minimal;
 
   @override
   State<PlayerSeekBar> createState() => _PlayerSeekBarState();
@@ -36,7 +39,12 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
             final maxMs = totalMs > 0 ? totalMs.toDouble() : 1.0;
             final targetMs = _dragMs ?? position.inMilliseconds.toDouble().clamp(0.0, maxMs);
             final shownTotal = duration ?? (widget.handler.current?.duration ?? Duration.zero);
-            const nums = TextStyle(fontSize: 12, color: Colors.white70, fontFeatures: [FontFeature.tabularFigures()]);
+            final minimal = widget.minimal;
+            final nums = TextStyle(
+              fontSize: minimal ? 11.5 : 12,
+              color: Colors.white.withValues(alpha: minimal ? 0.62 : 0.70),
+              fontFeatures: const [FontFeature.tabularFigures()],
+            );
             return TweenAnimationBuilder<double>(
               tween: Tween<double>(begin: targetMs, end: targetMs),
               duration: _dragMs != null ? Duration.zero : const Duration(milliseconds: 240),
@@ -49,11 +57,14 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
                         activeTrackColor: Colors.white,
-                        inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
+                        inactiveTrackColor: Colors.white.withValues(alpha: minimal ? 0.16 : 0.22),
                         thumbColor: Colors.white,
-                        overlayColor: Colors.white.withValues(alpha: 0.14),
-                        trackHeight: 4.5,
-                        thumbShape: RoundSliderThumbShape(enabledThumbRadius: _dragMs != null ? 8 : 6),
+                        overlayColor: Colors.white.withValues(alpha: 0.12),
+                        trackHeight: minimal ? 3.5 : 4.5,
+                        thumbShape: RoundSliderThumbShape(
+                          enabledThumbRadius: minimal ? (_dragMs != null ? 6.5 : 4.5) : (_dragMs != null ? 8 : 6),
+                        ),
+                        overlayShape: RoundSliderOverlayShape(overlayRadius: minimal ? 11 : 16),
                       ),
                       child: Slider(
                         value: value,

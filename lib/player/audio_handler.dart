@@ -80,6 +80,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   bool _radioLoading = false;
   int _loadSeq = 0;
   int _errorStreak = 0;
+  double _volume = 1.0;
   String? _lastError;
 
   Timer? _sleepTimer;
@@ -107,6 +108,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   bool get isLoading =>
       _player.processingState == ProcessingState.loading || _player.processingState == ProcessingState.buffering;
   Duration get position => _player.position;
+  double get volume => _volume;
   Duration? get duration {
     final d = _player.duration;
     if (d != null && d > Duration.zero) return d;
@@ -419,6 +421,17 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   }
 
   // --- Transport (also called by audio_service) --------------------------------
+
+  Future<void> setVolume(double value) async {
+    final v = value.clamp(0.0, 1.0).toDouble();
+    if ((_volume - v).abs() < 0.001) return;
+    _volume = v;
+    try {
+      await _player.setVolume(v);
+    } catch (_) {
+      // Volume control is best-effort on backends without support.
+    }
+  }
 
   @override
   Future<void> play() async {
