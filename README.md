@@ -13,6 +13,7 @@
 - **Arka planda çalma** — Android'de medya bildirimi ve kilit ekranı kontrolleri (`audio_service`), masaüstünde mini oynatıcı ve tam ekran oynatıcı.
 - **Canlı şarkı sözleri** — karaoke tarzı kelime/hece kelime akan sözler, otomatik yükseltilen kaynaklar, söz kayması ayarı, enstrümantal ara göstergesi ve tam ekran söz ekranı.
 - **Otomatik radyo** — sıradaki parçalar azalınca benzer şarkılarla sıra kendiliğinden devam eder.
+- **Çalma listesi içe aktarma** — Spotify ve YouTube Music bağlantılarını yapıştırarak Kitaplığa yerel çalma listesi olarak ekleme; Spotify parçaları başlık/sanatçı/süreye göre YouTube Music kataloğunda otomatik eşleştirilir.
 - **Kitaplık** — beğenilenler, yerel çalma listeleri (oluşturma, ad değiştirme, silme, şarkı ekleme/çıkarma), son çalınanlar, arama geçmişi.
 - **Çevrimdışı indirme** — parçaları cihaza indir, internet olmadan çal; indirme ilerlemesi ve boyut takibi.
 - **Kişiselleştirme** — açık/koyu/sistem teması, arayüz ve içerik dili (TR/EN ve daha fazlası), bölge, ses kalitesi seçimi.
@@ -47,6 +48,19 @@
 ![OpenSora tam ekran sözler](docs/screenshot-lyrics.png)
 
 Söz sağlayıcıları ve atıflar: [LRCLIB](https://lrclib.net), [LiriQo](https://github.com/AlFarrizi-Studio/LiriQo) ve [Better Lyrics](https://better-lyrics.boidu.dev/) (TTML). Canlı söz akışı fikri [Liner](https://tryliner.fun)'dan esinlenmiştir; bu projedeki uygulama özgün Flutter koduyla yazılmıştır. Söz isteklerinde yalnızca parça başlığı/sanatçısı/süresi veya YouTube video kimliği ilgili sağlayıcıya gönderilir; hesap gerekmez.
+
+## Çalma listesi içe aktarma
+
+![OpenSora çalma listesi içe aktarma](docs/screenshot-import.png)
+
+Kitaplık ekranının sağ üstündeki **liste ekle** simgesine (veya boş kitaplıktaki "Spotify / YouTube Music içe aktar" düğmesine) bas, bağlantıyı yapıştır (panodan yapıştırma düğmesi de var) ve **İçe aktar**'a dokun. İçe aktarma ilerlemesi diyalogda gösterilir; işlem sırasında vazgeçebilirsin.
+
+Desteklenen bağlantılar:
+
+- **Spotify:** `https://open.spotify.com/playlist/...`, `https://open.spotify.com/intl-tr/playlist/...`, `spotify:playlist:...` veya paylaşım metni. Liste herkese açık olmalıdır; Spotify'ın genel embed sayfası kullanıldığı için **ilk 100 şarkı** alınır. Her parça başlık, sanatçı ve süre benzerliğine göre YouTube Music arama sonuçlarıyla eşleştirilir (kapak/remix/canlı sürüm cezaları uygulanır). Eşleşmeyen şarkılar atlanır ve işlem sonunda liste hâlinde gösterilir.
+- **YouTube Music:** `https://music.youtube.com/playlist?list=...`, `https://www.youtube.com/playlist?list=...` veya `PL...` / `OLAK5uy_...` gibi liste kimliği. Liste herkese açık veya bağlantıya sahip olmalıdır; tüm sayfalar devam belirteçleriyle sonuna kadar alınır. **Özel listeler** Google hesabı girişi gerektirdiğinden içe aktarılamaz.
+
+İçe aktarılan liste, diğer yerel listeler gibi Kitaplık'ta saklanır (JSON), oynatılabilir, sıraya alınabilir ve çevrimdışı indirilebilir. Spotify veya Google hesabı/çerezi kullanılmaz; yalnızca herkese açık liste sayfası ve InnerTube aramaları kullanılır.
 
 ## Platformlar
 

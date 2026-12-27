@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../data/downloads_controller.dart';
 import '../data/library_controller.dart';
 import '../player/audio_handler.dart';
+import 'playlist_import_dialog.dart';
 import 'track_actions.dart';
 
 import 'widgets/states.dart';
@@ -26,6 +27,62 @@ class LibraryScreen extends StatelessWidget {
     ));
   }
 
+  Future<void> _importPlaylist(BuildContext context) async {
+    final outcome = await showPlaylistImportDialog(context);
+    if (outcome == null || !context.mounted) return;
+    if (outcome.unmatched.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('İçe aktarma tamamlandı'),
+          content: SizedBox(
+            width: 430,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('${outcome.matchedTracks} / ${outcome.totalTracks} şarkı eşleştirildi. Eşleşmeyen ${outcome.unmatched.length} şarkı atlandı:'),
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 230),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final u in outcome.unmatched.take(40))
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Text('• $u', style: const TextStyle(fontSize: 13, height: 1.3)),
+                          ),
+                        if (outcome.unmatched.length > 40)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('… ve ${outcome.unmatched.length - 40} şarkı daha', style: const TextStyle(fontSize: 12.5)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Tamam')),
+          ],
+        ),
+      );
+      if (!context.mounted) return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    messenger.showSnackBar(SnackBar(
+      content: Text(outcome.unmatched.isEmpty
+          ? '"${outcome.playlist.name}" içe aktarıldı • ${outcome.matchedTracks} şarkı'
+          : '"${outcome.playlist.name}" içe aktarıldı • ${outcome.matchedTracks}/${outcome.totalTracks} şarkı'),
+    ));
+    await navigator.push(MaterialPageRoute<void>(builder: (_) => LocalPlaylistScreen(playlistId: outcome.playlist.id)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final library = context.watch<LibraryController>();
@@ -42,6 +99,14 @@ class LibraryScreen extends StatelessWidget {
             Text('Kitaplığın', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21, letterSpacing: -0.3)),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Spotify / YouTube Music listesi içe aktar',
+            onPressed: () => _importPlaylist(context),
+            icon: const Icon(Icons.playlist_add_rounded),
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(
@@ -109,6 +174,21 @@ class LibraryScreen extends StatelessWidget {
                               Text(
                                 'Şarkılarda ⋮ menüsünden "Çalma listesine ekle" ile liste oluştur veya buradan yeni bir liste başlat.',
                                 style: TextStyle(fontSize: 12.5, height: 1.35, color: scheme.onSurfaceVariant),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _importPlaylist(context),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    visualDensity: VisualDensity.compact,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                                  ),
+                                  icon: const Icon(Icons.playlist_add_rounded, size: 18),
+                                  label: const Text('Spotify / YouTube Music içe aktar'),
+                                ),
                               ),
                             ],
                           ),
