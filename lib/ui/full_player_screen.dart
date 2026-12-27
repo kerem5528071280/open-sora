@@ -1,10 +1,12 @@
 import 'dart:async';
-import 'dart:ui' show FontFeature;
+import 'dart:math' as math;
+import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart' show ProcessingState;
 import 'package:provider/provider.dart';
 
+import '../core/cover_palette.dart';
 import '../core/format.dart';
 import '../core/lyrics.dart';
 import '../core/lyrics_service.dart';
@@ -16,6 +18,7 @@ import '../player/audio_handler.dart';
 import 'fullscreen_lyrics_screen.dart';
 import 'theme.dart';
 import 'track_actions.dart';
+import 'widgets/ambient_backdrop.dart';
 import 'widgets/cover_art.dart';
 import 'widgets/lyrics_view.dart';
 import 'widgets/playing_bars.dart';
@@ -58,6 +61,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
   bool _lyricsFailed = false;
   int _panelTab = 0; // 0 = queue, 1 = lyrics (wide layout)
   StreamSubscription<LyricsResult?>? _lyricsSub;
+  CoverPaletteColors? _coverPalette;
+  String? _paletteThumbnail;
 
   @override
   void didChangeDependencies() {
@@ -70,6 +75,31 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
       _lyricsFailed = false;
       _loadLyrics(track);
     }
+    _syncCoverPalette(track?.thumbnail ?? '');
+  }
+
+  void _syncCoverPalette(String thumbnail) {
+    final url = thumbnail.trim();
+    if (url == _paletteThumbnail) return;
+    _paletteThumbnail = url;
+    _coverPalette = CoverPalette.cached(url);
+    if (_coverPalette != null || url.isEmpty) return;
+    CoverPalette.forUrl(url).then((palette) {
+      if (!mounted || _paletteThumbnail != url) return;
+      if (palette != null) setState(() => _coverPalette = palette);
+    });
+  }
+
+  List<Color> _glowColors(BuildContext context, LinearGradient fallback) {
+    final palette = _coverPalette;
+    if (palette != null) return palette.glows;
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      for (final c in fallback.colors) HSLColor.fromColor(c).withLightness(0.62).withSaturation(0.84).toColor(),
+      scheme.primary,
+      scheme.secondary,
+      scheme.tertiary,
+    ];
   }
 
   @override
@@ -280,6 +310,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final handler = context.watch<AuraAudioHandler>();
+    final settings = context.watch<SettingsController>();
     final track = handler.current;
     if (track == null) {
       return Scaffold(
@@ -291,22 +322,38 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width >= 960 && size.height >= 520;
     final gradient = playerGradient(track.videoId);
+    final effectsEnabled = settings.visualEffects && !MediaQuery.disableAnimationsOf(context);
+    final playing = handler.isPlaying && !handler.isLoading;
 
     final content = isWide
-        ? _buildWide(context, handler, track, gradient)
-        : _buildNarrow(context, handler, track, gradient);
+        ? _buildWide(context, handler, track, gradient, effectsEnabled: effectsEnabled, palette: _coverPalette)
+        : _buildNarrow(context, handler, track, gradient, effectsEnabled: effectsEnabled, palette: _coverPalette);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B0A12),
-      body: AnimatedContainer(
-        duration: const Duration(milliseconds: 600),
-        decoration: BoxDecoration(gradient: gradient),
-        child: SafeArea(child: content),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          AmbientBackdrop(
+            trackId: track.videoId,
+            thumbnail: track.thumbnail,
+            fallbackGradient: gradient,
+            playing: playing,
+            effectsEnabled: effectsEnabled,
+          ),
+          SafeArea(child: content),
+        ],
       ),
     );
   }
 
-  Widget _topBar(BuildContext context, AuraAudioHandler handler, Track track, {bool wide = false}) {
+  Widget _topBar(
+    BuildContext context,
+    AuraAudioHandler handler,
+    Track track, {
+    bool wide = false,
+    required bool effectsEnabled,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
       child: Row(
@@ -355,6 +402,31 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: effectsEnabled ? 'Efektleri kapat' : 'Efektleri aç',
+            onPressed: () => context.read<SettingsController>().setVisualEffects(!effectsEnabled),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: RotationTransition(
+                  turns: Tween<double>(begin: 0.7, end: 1).animate(anim),
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.65, end: 1).animate(anim),
+                    child: child,
+                  ),
+                ),
+              ),
+              child: Icon(
+                effectsEnabled ? Icons.auto_awesome_rounded : Icons.auto_awesome_outlined,
+                key: ValueKey<bool>(effectsEnabled),
+                color: effectsEnabled ? const Color(0xFFE9DFFF) : Colors.white.withValues(alpha: 0.66),
+                size: 22,
+              ),
             ),
           ),
           IconButton(
@@ -482,7 +554,14 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
     );
   }
 
-  Widget _buildNarrow(BuildContext context, AuraAudioHandler handler, Track track, LinearGradient gradient) {
+  Widget _buildNarrow(
+    BuildContext context,
+    AuraAudioHandler handler,
+    Track track,
+    LinearGradient gradient, {
+    required bool effectsEnabled,
+    CoverPaletteColors? palette,
+  }) {
     final library = context.watch<LibraryController>();
     final downloads = context.watch<DownloadsController>();
     final liked = library.isLiked(track.videoId);
@@ -494,7 +573,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
         final artSize = (constraints.maxWidth * 0.78).clamp(180.0, 360.0).toDouble();
         return Column(
           children: [
-            _topBar(context, handler, track),
+            _topBar(context, handler, track, effectsEnabled: effectsEnabled),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
@@ -504,7 +583,13 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const SizedBox(height: 8),
-                      _artWork(track, artSize),
+                      _ArtworkStage(
+                        artwork: _artWork(track, artSize),
+                        size: artSize,
+                        playing: handler.isPlaying && !handler.isLoading,
+                        effectsEnabled: effectsEnabled,
+                        glowColors: _glowColors(context, gradient),
+                      ),
                       const SizedBox(height: 26),
                       Row(
                         children: [
@@ -571,7 +656,14 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
     );
   }
 
-  Widget _buildWide(BuildContext context, AuraAudioHandler handler, Track track, LinearGradient gradient) {
+  Widget _buildWide(
+    BuildContext context,
+    AuraAudioHandler handler,
+    Track track,
+    LinearGradient gradient, {
+    required bool effectsEnabled,
+    CoverPaletteColors? palette,
+  }) {
     final library = context.watch<LibraryController>();
     final downloads = context.watch<DownloadsController>();
     final liked = library.isLiked(track.videoId);
@@ -580,7 +672,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
 
     final left = Column(
       children: [
-        _topBar(context, handler, track, wide: true),
+        _topBar(context, handler, track, wide: true, effectsEnabled: effectsEnabled),
         Expanded(
           child: Center(
             child: SingleChildScrollView(
@@ -591,7 +683,16 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     LayoutBuilder(
-                      builder: (context, c) => _artWork(track, (c.maxWidth * 0.86).clamp(220.0, 380.0).toDouble()),
+                      builder: (context, c) {
+                        final artSize = (c.maxWidth * 0.86).clamp(220.0, 380.0).toDouble();
+                        return _ArtworkStage(
+                          artwork: _artWork(track, artSize),
+                          size: artSize,
+                          playing: handler.isPlaying && !handler.isLoading,
+                          effectsEnabled: effectsEnabled,
+                          glowColors: _glowColors(context, gradient),
+                        );
+                      },
                     ),
                     const SizedBox(height: 28),
                     Row(
@@ -646,11 +747,11 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
       ],
     );
 
-    final panel = Container(
+    final panelBody = Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
+        color: Colors.white.withValues(alpha: effectsEnabled ? 0.075 : 0.09),
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -727,6 +828,16 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> {
         ],
       ),
     );
+
+    final panel = effectsEnabled
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+              child: panelBody,
+            ),
+          )
+        : panelBody;
 
     return Column(
       children: [
@@ -1218,4 +1329,168 @@ class _DownloadAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Animated presentation for the now-playing artwork: pulsing palette halo,
+/// slowly orbiting light arcs and a gentle breathing/floating motion. When
+/// effects are disabled it renders the plain breaking-free artwork (no ticker).
+class _ArtworkStage extends StatefulWidget {
+  const _ArtworkStage({
+    required this.artwork,
+    required this.size,
+    required this.playing,
+    required this.effectsEnabled,
+    required this.glowColors,
+  });
+
+  final Widget artwork;
+  final double size;
+  final bool playing;
+  final bool effectsEnabled;
+  final List<Color> glowColors;
+
+  @override
+  State<_ArtworkStage> createState() => _ArtworkStageState();
+}
+
+class _ArtworkStageState extends State<_ArtworkStage> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 9));
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ArtworkStage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final run = widget.effectsEnabled && widget.playing;
+    if (run && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!run && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.effectsEnabled) return widget.artwork;
+    final colors = widget.glowColors;
+    final c1 = colors.isNotEmpty ? colors[0] : const Color(0xFFA79BFF);
+    final c2 = colors.length > 1 ? colors[1] : const Color(0xFFFF8FCB);
+    final c3 = colors.length > 2 ? colors[2] : c1;
+    final orbitColors = <Color>[c1, c2, c3];
+    final size = widget.size;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.artwork,
+      builder: (context, child) {
+        final t = _controller.value * 2 * math.pi;
+        final pulse = 0.5 + 0.5 * math.sin(t * 8);
+        final scale = 1 + 0.012 * math.sin(t * 2) + 0.006 * pulse;
+        final dy = 5.0 * math.sin(t);
+        return Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              left: -size * 0.24,
+              top: -size * 0.24,
+              width: size * 1.48,
+              height: size * 1.48,
+              child: IgnorePointer(
+                child: Transform.scale(
+                  scale: 1 + 0.045 * pulse,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          c1.withValues(alpha: 0.46 + 0.10 * pulse),
+                          c2.withValues(alpha: 0.22),
+                          c3.withValues(alpha: 0.08),
+                          const Color(0x00000000),
+                        ],
+                        stops: const [0.0, 0.38, 0.68, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -size * 0.07,
+              top: -size * 0.07,
+              width: size * 1.14,
+              height: size * 1.14,
+              child: IgnorePointer(
+                child: CustomPaint(painter: _OrbitPainter(angle: t, colors: orbitColors)),
+              ),
+            ),
+            Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.scale(scale: scale, child: child),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _OrbitPainter extends CustomPainter {
+  _OrbitPainter({required this.angle, required this.colors});
+
+  final double angle;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 2;
+    if (radius <= 0) return;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final c1 = colors.isNotEmpty ? colors[0] : Colors.white;
+    final c2 = colors.length > 1 ? colors[1] : c1;
+    final c3 = colors.length > 2 ? colors[2] : c1;
+
+    void arc(double start, double sweep, Color color, double width, double alpha) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = width
+        ..color = color.withValues(alpha: alpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
+      canvas.drawArc(rect, start, sweep, false, paint);
+    }
+
+    arc(angle, 1.15, c1, 1.8, 0.85);
+    arc(angle + math.pi * 0.85, 0.7, c2, 1.4, 0.6);
+    arc(-angle * 0.7 + math.pi * 0.35, 0.5, c3, 1.2, 0.5);
+
+    final dot = Offset(center.dx + radius * math.cos(angle * 1.2), center.dy + radius * math.sin(angle * 1.2));
+    canvas.drawCircle(
+      dot,
+      2.4,
+      Paint()
+        ..color = Color.lerp(c1, Colors.white, 0.55)!.withValues(alpha: 0.9)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _OrbitPainter oldDelegate) =>
+      oldDelegate.angle != angle || oldDelegate.colors != colors;
 }

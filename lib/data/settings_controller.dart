@@ -14,6 +14,7 @@ class SettingsController extends ChangeNotifier {
     _useYtDlp = _prefs.getBool('useYtDlp') ?? true;
     _themeMode = ThemeMode.values.firstWhere((m) => m.name == _prefs.getString('themeMode'), orElse: () => ThemeMode.dark);
     _lyricsOffsetMs = (_prefs.getInt('lyricsOffsetMs') ?? 0).clamp(-10000, 10000);
+    _visualEffects = _prefs.getBool('visualEffects') ?? true;
   }
 
   final SharedPreferences _prefs;
@@ -25,6 +26,7 @@ class SettingsController extends ChangeNotifier {
   late bool _useYtDlp;
   late ThemeMode _themeMode;
   late int _lyricsOffsetMs;
+  late bool _visualEffects;
 
   AudioQuality get quality => _quality;
   String get hl => _hl;
@@ -36,6 +38,10 @@ class SettingsController extends ChangeNotifier {
   /// Positive values delay lyric highlighting (lyrics show later), negative
   /// values show them earlier. Persisted across sessions.
   int get lyricsOffsetMs => _lyricsOffsetMs;
+
+  /// Whether ambient now-playing visuals (aurora, glow, particles, motion)
+  /// are enabled. Can be toggled from the player top bar and Settings.
+  bool get visualEffects => _visualEffects;
 
   bool get isDesktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
@@ -97,6 +103,13 @@ class SettingsController extends ChangeNotifier {
     _lyricsOffsetMs = clamped;
     notifyListeners();
     await _prefs.setInt('lyricsOffsetMs', clamped);
+  }
+
+  Future<void> setVisualEffects(bool value) async {
+    if (_visualEffects == value) return;
+    _visualEffects = value;
+    notifyListeners();
+    await _prefs.setBool('visualEffects', value);
   }
 
   Future<void> setThemeMode(ThemeMode value) async {

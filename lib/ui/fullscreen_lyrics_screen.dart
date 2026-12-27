@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +10,7 @@ import '../data/library_controller.dart';
 import '../data/settings_controller.dart';
 import '../player/audio_handler.dart';
 import 'theme.dart';
+import 'widgets/ambient_backdrop.dart';
 import 'widgets/cover_art.dart';
 import 'widgets/lyrics_view.dart';
 import 'widgets/press_scale.dart';
@@ -45,19 +45,12 @@ class FullscreenLyricsScreen extends StatefulWidget {
   State<FullscreenLyricsScreen> createState() => _FullscreenLyricsScreenState();
 }
 
-class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _ambient;
+class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
   StreamSubscription<LyricsResult?>? _lyricsSub;
   String? _trackId;
   LyricsResult? _lyrics;
   bool _loading = false;
   bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ambient = AnimationController(vsync: this, duration: const Duration(seconds: 16))..repeat();
-  }
 
   @override
   void didChangeDependencies() {
@@ -112,7 +105,6 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> with Si
   @override
   void dispose() {
     _lyricsSub?.cancel();
-    _ambient.dispose();
     super.dispose();
   }
 
@@ -139,16 +131,28 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> with Si
       );
     }
 
+    final effectsEnabled = settings.visualEffects && !MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       backgroundColor: const Color(0xFF0B0A12),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _AmbientBackground(animation: _ambient, track: track, playing: handler.isPlaying),
+          AmbientBackdrop(
+            trackId: track.videoId,
+            thumbnail: track.thumbnail,
+            fallbackGradient: playerGradient(track.videoId),
+            playing: handler.isPlaying && !handler.isLoading,
+            effectsEnabled: effectsEnabled,
+            intensity: 1.15,
+          ),
           SafeArea(
             child: Column(
               children: [
-                _FullscreenTopBar(track: track),
+                _FullscreenTopBar(
+                  track: track,
+                  effectsEnabled: effectsEnabled,
+                  onToggleEffects: () => context.read<SettingsController>().setVisualEffects(!effectsEnabled),
+                ),
                 Expanded(
                   child: Builder(
                     builder: (context) {
@@ -228,14 +232,16 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> with Si
 }
 
 class _FullscreenTopBar extends StatelessWidget {
-  const _FullscreenTopBar({required this.track});
+  const _FullscreenTopBar({required this.track, required this.effectsEnabled, required this.onToggleEffects});
 
   final Track track;
+  final bool effectsEnabled;
+  final VoidCallback onToggleEffects;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 14, 2),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
       child: Row(
         children: [
           IconButton(
@@ -264,6 +270,31 @@ class _FullscreenTopBar extends StatelessWidget {
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.68), fontSize: 12.5, fontWeight: FontWeight.w500),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: effectsEnabled ? 'Efektleri kapat' : 'Efektleri aç',
+            onPressed: onToggleEffects,
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, anim) => FadeTransition(
+                opacity: anim,
+                child: RotationTransition(
+                  turns: Tween<double>(begin: 0.7, end: 1).animate(anim),
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.65, end: 1).animate(anim),
+                    child: child,
+                  ),
+                ),
+              ),
+              child: Icon(
+                effectsEnabled ? Icons.auto_awesome_rounded : Icons.auto_awesome_outlined,
+                key: ValueKey<bool>(effectsEnabled),
+                color: effectsEnabled ? const Color(0xFFE9DFFF) : Colors.white.withValues(alpha: 0.66),
+                size: 22,
+              ),
             ),
           ),
         ],
@@ -359,84 +390,6 @@ class _FullscreenControls extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AmbientBackground extends StatelessWidget {
-  const _AmbientBackground({required this.animation, required this.track, required this.playing});
-
-  final Animation<double> animation;
-  final Track track;
-  final bool playing;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final gradient = playerGradient(track.videoId);
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, _) {
-        final t = animation.value * 2 * math.pi;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
-            Positioned(
-              left: -140 + 70 * math.sin(t),
-              top: -100 + 45 * math.cos(t * 0.8),
-              child: _Glow(size: 460, color: Colors.white.withValues(alpha: playing ? 0.14 : 0.08)),
-            ),
-            Positioned(
-              right: -130 + 60 * math.cos(t * 0.7),
-              bottom: -90 + 55 * math.sin(t * 0.9),
-              child: _Glow(size: 500, color: scheme.primary.withValues(alpha: playing ? 0.38 : 0.22)),
-            ),
-            Positioned(
-              left: 60 + 50 * math.sin(t * 1.25 + 1),
-              bottom: 140 + 30 * math.cos(t * 1.1),
-              child: _Glow(size: 280, color: scheme.tertiary.withValues(alpha: playing ? 0.18 : 0.10)),
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.20),
-                    Colors.black.withValues(alpha: 0.10),
-                    Colors.black.withValues(alpha: 0.58),
-                  ],
-                  stops: const [0.0, 0.42, 1.0],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ),
-        ),
       ),
     );
   }

@@ -21,6 +21,14 @@
 
 ![OpenSora oynatıcı](docs/screenshot-player.png)
 
+## Oynatıcı efektleri
+
+- **Albüm kapağından renk paleti:** kapak görseli küçük çözünürlükte çözümlenip baskın renk ve vurgular çıkarılır (URL başına önbelleklenir); arka plan, ışıklar ve yörünge bu paletten türetilir.
+- **Canlı ortam:** kapak paletiyle yavaşça süzülen aurora ışık kütleleri, parıldayan parçacıklar ve alt kısımda akan dalga şeritleri. Çalarken yumuşak bir nabızla hareket eder, duraklatınca donar.
+- **Kapak sahnesi:** nefes alıp yüzen albüm kapağı, arkada paletten ışık halesi ve yavaşça dönen yörünge yayları.
+- **Buzlu cam panel:** geniş düzende sıra/söz paneli arkasındaki ortamı bulanıklaştıran cam efekti.
+- **Açma/kapatma:** tam oynatıcı ve tam ekran sözlerin sağ üstündeki **✨ (Efektleri kapat/aç)** düğmesi ya da **Ayarlar → Görünüm → Canlı efektler**. Kapatınca hareketli tüm efektler durur, yalnızca durgun palet gradyanı ve okunabilirlik katmanı kalır; tercih kalıcıdır ve sistemin "animasyonları azalt" ayarına da uyulur.
+
 ## Canlı şarkı sözleri
 
 ![OpenSora canlı sözler](docs/screenshot-live-lyrics.png)

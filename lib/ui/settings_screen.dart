@@ -164,6 +164,16 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const Divider(indent: 16, endIndent: 16),
+                  SwitchListTile(
+                    title: const Text('Canlı efektler', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                      'Oynatıcıda hareketli arka plan, parlama, parçacık ve dalga efektleri',
+                      style: TextStyle(fontSize: 12.5, height: 1.3, color: scheme.onSurfaceVariant),
+                    ),
+                    value: settings.visualEffects,
+                    onChanged: settings.setVisualEffects,
+                  ),
                 ],
               ),
               _Group(

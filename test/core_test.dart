@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opensora/core/cover_palette.dart';
 import 'package:opensora/core/format.dart';
 import 'package:opensora/core/lyrics.dart';
 
@@ -147,6 +150,39 @@ void main() {
       );
       final filtered = filterCreditLines(lines);
       expect(filtered.map((l) => l.text), ['Dalıyo\' gözlerim', 'Lyrics by me (actual verse)']);
+    });
+
+    test('CoverPalette extracts distinct accents and dark/glow palettes', () {
+      // 3x3 RGBA image: mostly deep red with some blue and amber pixels.
+      final bytes = <int>[];
+      void add(int r, int g, int b) => bytes.addAll([r, g, b, 255]);
+      for (var i = 0; i < 6; i++) {
+        add(180, 20, 30);
+      }
+      add(20, 60, 210);
+      add(20, 60, 210);
+      add(240, 170, 30);
+      final palette = CoverPalette.colorsFromRgba(Uint8List.fromList(bytes));
+      expect(palette, isNotNull);
+      expect(palette!.background.length, 3);
+      expect(palette.glows.length, 4);
+      // Background stops are dark, glows are brighter.
+      for (final c in palette.background) {
+        expect(c.computeLuminance(), lessThan(0.35));
+      }
+      expect(palette.glows.first.computeLuminance(), greaterThan(palette.background.first.computeLuminance()));
+    });
+
+    test('CoverPalette falls back to brand hues for grayscale art', () {
+      final bytes = <int>[];
+      for (var i = 0; i < 16; i++) {
+        bytes.addAll([120, 120, 120, 255]);
+      }
+      final palette = CoverPalette.colorsFromRgba(Uint8List.fromList(bytes));
+      expect(palette, isNotNull);
+      final bg = palette!.background;
+      expect(bg.first, isNot(bg[1]));
+      expect(CoverPalette.colorsFromRgba(Uint8List(0)), isNull);
     });
   });
 }
