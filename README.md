@@ -87,7 +87,9 @@ OpenSora hesap gerektirmez, reklam veya izleme gömmez:
 Etiketli sürümlerin (`v*`) derlenmiş paketleri GitHub Actions iş akışıyla üretilip Releases sayfasına eklenir:
 
 - **Android:** `opensora-android.apk` dosyasını telefona kopyalayıp "Bilinmeyen kaynaklara izin ver" ile kurun.
-- **Linux:** Arşivi açıp `./opensora` çalıştırın. Sistemde `libmpv` (ör. Fedora'da `mpv-libs`, Ubuntu'da `libmpv2` / `mpv`) kurulu olmalıdır.
+- **Linux (Debian/Ubuntu):** `opensora_0.1.0_amd64.deb` paketini indirip `sudo apt install ./opensora_0.1.0_amd64.deb` ile kurun; uygulama menüsünde **OpenSora** olarak görünür, terminalden `opensora` ile de açılır. Gerekli sistem kütüphaneleri (`libgtk-3-0`, `libmpv2` vb.) paket bağımlılığı olarak otomatik kurulur.
+- **Linux (Fedora/RHEL/openSUSE):** `opensora-0.1.0-1.x86_64.rpm` paketini indirip `sudo dnf install ./opensora-0.1.0-1.x86_64.rpm` (openSUSE'de `sudo zypper install ./opensora-0.1.0-1.x86_64.rpm`) ile kurun. Gerekli sistem paketleri: `gtk3`, `libepoxy`, `libwayland-client`, `libwayland-egl`, `fontconfig`, `libblkid`, `xz-libs` ve `mpv-libs` (veya `libmpv2`).
+- **Linux (taşınabilir):** `opensora-linux-x64.tar.gz` arşivini açıp `./opensora` çalıştırın; sistemde `libmpv` kurulu olmalıdır.
 - **Windows:** Arşivi açıp `opensora.exe` çalıştırın (Visual C++ çalışma zamanı gerekebilir).
 
 ### Kaynaktan derleme
@@ -100,6 +102,9 @@ flutter pub get
 # Linux
 flutter build linux --release
 ./build/linux/x64/release/bundle/opensora
+
+# Linux paketleri (dist/ içine tar.gz, .deb ve .rpm üretir)
+bash tool/package_linux.sh
 
 # Android
 flutter build apk --release
@@ -149,6 +154,8 @@ lib/
   ui/        # ekranlar (tam ekran canlı sözler dahil), bileşenler, tema
 tool/        # duman testi ve simge üretici
 test/        # birim ve widget testleri
+packaging/   # Linux paketleme dosyaları (launcher, .desktop, ikon, telif)
+tool/        # duman testi, simge üretici ve Linux paketleme betiği
 linux/ android/ windows/  # platform başlatıcıları
 ```
 

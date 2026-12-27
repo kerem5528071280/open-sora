@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=OpenSora
+Comment=Reklamsız, açık kaynaklı YouTube Music alternatifi
+Exec=/usr/bin/opensora %U
+Icon=opensora
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;
+StartupNotify=true
+StartupWMClass=opensora

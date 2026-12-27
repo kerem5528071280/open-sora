@@ -50,3 +50,6 @@ app.*.map.json
 # Build artifacts
 /opensora-linux-x64.tar.gz
 *.apk
+
+# Linux packaging output
+/dist/

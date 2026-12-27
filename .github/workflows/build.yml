@@ -47,17 +47,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
-            libmpv-dev mpv libasound2-dev libpulse-dev
+            libmpv-dev mpv libasound2-dev libpulse-dev dpkg-dev rpm
       - run: flutter pub get
       - run: flutter build linux --release
-      - name: Package
-        run: |
-          cd build/linux/x64/release
-          tar -czf "$GITHUB_WORKSPACE/opensora-linux-x64.tar.gz" bundle
+      - name: Package Linux (tar.gz, deb, rpm)
+        run: bash tool/package_linux.sh
       - uses: actions/upload-artifact@v4
         with:
           name: opensora-linux
-          path: opensora-linux-x64.tar.gz
+          path: |
+            dist/opensora-linux-x64.tar.gz
+            dist/opensora_*.deb
+            dist/opensora-*.rpm
 
   windows:
     name: Windows x64
@@ -94,6 +95,8 @@ jobs:
           mkdir -p dist
           cp artifacts/opensora-android/app-release.apk dist/opensora-android.apk
           cp artifacts/opensora-linux/opensora-linux-x64.tar.gz dist/
+          cp artifacts/opensora-linux/opensora_*.deb dist/
+          cp artifacts/opensora-linux/opensora-*.rpm dist/
           cp artifacts/opensora-windows/opensora-windows-x64.zip dist/
       - uses: softprops/action-gh-release@v2
         with:
