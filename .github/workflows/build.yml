@@ -50,7 +50,7 @@ jobs:
             libmpv-dev mpv libasound2-dev libpulse-dev dpkg-dev rpm
       - run: flutter pub get
       - run: flutter build linux --release
-      - name: Package Linux (tar.gz, deb, rpm)
+      - name: Package Linux (tar.gz, deb, rpm, AppImage)
         run: bash tool/package_linux.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -59,6 +59,7 @@ jobs:
             dist/opensora-linux-x64.tar.gz
             dist/opensora_*.deb
             dist/opensora-*.rpm
+            dist/opensora-*.AppImage
 
   windows:
     name: Windows x64
@@ -97,6 +98,7 @@ jobs:
           cp artifacts/opensora-linux/opensora-linux-x64.tar.gz dist/
           cp artifacts/opensora-linux/opensora_*.deb dist/
           cp artifacts/opensora-linux/opensora-*.rpm dist/
+          cp artifacts/opensora-linux/opensora-*.AppImage dist/
           cp artifacts/opensora-windows/opensora-windows-x64.zip dist/
       - uses: softprops/action-gh-release@v2
         with:

@@ -126,5 +126,53 @@ else
   echo "UYARI: rpmbuild bulunamadı; RPM paketi atlandı." >&2
 fi
 
+# --- AppImage ----------------------------------------------------------------
+APPIMAGETOOL="${APPIMAGETOOL:-}"
+if [ -z "$APPIMAGETOOL" ]; then
+  if command -v appimagetool >/dev/null 2>&1; then
+    APPIMAGETOOL="$(command -v appimagetool)"
+  else
+    TOOL_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/opensora-tools"
+    mkdir -p "$TOOL_CACHE"
+    APPIMAGETOOL="$TOOL_CACHE/appimagetool-x86_64.AppImage"
+    if [ ! -x "$APPIMAGETOOL" ] && command -v curl >/dev/null 2>&1; then
+      curl -fsSL --retry 3 --max-time 180 -o "$APPIMAGETOOL" \
+        "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" || rm -f "$APPIMAGETOOL"
+      chmod +x "$APPIMAGETOOL" 2>/dev/null || true
+    fi
+  fi
+fi
+
+if [ -n "$APPIMAGETOOL" ] && [ -x "$APPIMAGETOOL" ]; then
+  APPDIR="$WORK/OpenSora.AppDir"
+  mkdir -p \
+    "$APPDIR/opt/opensora" \
+    "$APPDIR/usr/bin" \
+    "$APPDIR/usr/share/applications" \
+    "$APPDIR/usr/share/icons/hicolor/512x512/apps"
+  cp -a "$BUNDLE/." "$APPDIR/opt/opensora/"
+  cat > "$APPDIR/AppRun" <<'APPRUN'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+export APPDIR="${APPDIR:-$HERE}"
+exec "$APPDIR/opt/opensora/opensora" "$@"
+APPRUN
+  chmod +x "$APPDIR/AppRun"
+  cat > "$APPDIR/usr/bin/opensora" <<'APPLAUNCHER'
+#!/bin/sh
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/../../opt/opensora/opensora" "$@"
+APPLAUNCHER
+  chmod +x "$APPDIR/usr/bin/opensora"
+  cp "$ROOT/packaging/opensora.desktop" "$APPDIR/opensora.desktop"
+  cp "$ROOT/packaging/opensora.png" "$APPDIR/opensora.png"
+  install -m 0644 "$ROOT/packaging/opensora.desktop" "$APPDIR/usr/share/applications/opensora.desktop"
+  install -m 0644 "$ROOT/packaging/opensora.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/opensora.png"
+  ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream \
+    "$APPDIR" "$DIST/opensora-${VERSION}-x86_64.AppImage" >/dev/null
+else
+  echo "UYARI: appimagetool bulunamadı; AppImage paketi atlandı." >&2
+fi
+
 echo "Paketler hazır:"
 ls -lh "$DIST"
