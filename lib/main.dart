@@ -17,6 +17,8 @@ import 'data/library_controller.dart';
 import 'data/playlist_exporter.dart';
 import 'data/settings_controller.dart';
 import 'player/audio_handler.dart';
+import 'player/linux_mpris.dart';
+import 'player/media_keys.dart';
 import 'ui/app_shell.dart';
 import 'ui/theme.dart';
 
@@ -64,6 +66,13 @@ Future<void> main() async {
     },
   );
   await handler.init();
+
+  if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+    installMediaKeyHandler(handler);
+  }
+  if (Platform.isLinux) {
+    await LinuxMprisService(handler).start();
+  }
 
   if (Platform.isAndroid) {
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(

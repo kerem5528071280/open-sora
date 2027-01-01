@@ -31,7 +31,7 @@ class LyricsService {
   /// Whether to query YouTube Music for plain lyrics as a last resort.
   final bool useYoutubeFallback;
 
-  static const String _userAgent = 'OpenSora/0.1.3 (Flutter; lyrics)';
+  static const String _userAgent = 'OpenSora/0.1.4 (Flutter; lyrics)';
   static const String _clientId = 'opensora-flutter-0.1';
   static const Duration _richTimeout = Duration(seconds: 12);
   static const Duration _fastTimeout = Duration(seconds: 6);

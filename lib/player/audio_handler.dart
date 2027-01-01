@@ -105,6 +105,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
   bool get isPlaying => _player.playing && _player.processingState != ProcessingState.completed;
+  bool get isStopped => current != null && _player.processingState == ProcessingState.idle;
   bool get isLoading =>
       _player.processingState == ProcessingState.loading || _player.processingState == ProcessingState.buffering;
   Duration get position => _player.position;
@@ -426,6 +427,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
     final v = value.clamp(0.0, 1.0).toDouble();
     if ((_volume - v).abs() < 0.001) return;
     _volume = v;
+    _notify();
     try {
       await _player.setVolume(v);
     } catch (_) {
@@ -530,6 +532,18 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
       await _player.stop();
     } catch (_) {}
     await super.stop();
+    _broadcast();
+    _notify();
+  }
+
+  void setShuffle(bool enabled) {
+    if (_shuffle == enabled) return;
+    toggleShuffle();
+  }
+
+  void setPlayRepeatMode(PlayRepeatMode mode) {
+    if (_repeat == mode) return;
+    _repeat = mode;
     _broadcast();
     _notify();
   }
