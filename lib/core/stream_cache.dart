@@ -109,20 +109,45 @@ class StreamCache {
     final running = _inflight[safeKey];
     if (running != null) return running;
 
+    final token = '${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
+    final part = File('${dir.path}${Platform.pathSeparator}.$safeKey.$token.part');
     late final Future<File> future;
-    future = _download(
-      dir: dir,
+    future = _downloadToFile(
       target: target,
-      safeKey: safeKey,
+      part: part,
       initial: stream,
       refresh: refresh,
       isCancelled: isCancelled,
       onProgress: onProgress,
-    ).whenComplete(() {
+    ).then((file) {
+      unawaited(_prune(dir));
+      return file;
+    }).whenComplete(() {
       if (identical(_inflight[safeKey], future)) _inflight.remove(safeKey);
     });
     _inflight[safeKey] = future;
     return future;
+  }
+
+  /// Downloads [initial] directly to [target] (using [part] as a temporary
+  /// file) with the same retry, resume, range-mode fallback and URL refresh
+  /// logic used by the playback cache. Intended for offline downloads.
+  Future<File> downloadToFile({
+    required File target,
+    required File part,
+    required ResolvedStream initial,
+    StreamCacheRefresh? refresh,
+    StreamCacheCancelCheck? isCancelled,
+    void Function(int received, int total)? onProgress,
+  }) {
+    return _downloadToFile(
+      target: target,
+      part: part,
+      initial: initial,
+      refresh: refresh,
+      isCancelled: isCancelled,
+      onProgress: onProgress,
+    );
   }
 
   Future<bool> _isUsable(File file, int expectedSize) async {
@@ -141,17 +166,14 @@ class StreamCache {
     if (isCancelled?.call() ?? false) throw const StreamCacheCancelled();
   }
 
-  Future<File> _download({
-    required Directory dir,
+  Future<File> _downloadToFile({
     required File target,
-    required String safeKey,
+    required File part,
     required ResolvedStream initial,
     StreamCacheRefresh? refresh,
     StreamCacheCancelCheck? isCancelled,
     void Function(int received, int total)? onProgress,
   }) async {
-    final token = '${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 30)}';
-    final part = File('${dir.path}${Platform.pathSeparator}.$safeKey.$token.part');
     IOSink? sink;
     var uri = Uri.parse(initial.url);
     var total = initial.contentLength > 0 ? initial.contentLength : 0;
@@ -324,7 +346,6 @@ class StreamCache {
       }
       if (await target.exists()) await target.delete();
       await part.rename(target.path);
-      unawaited(_prune(dir));
       return target;
     } catch (error) {
       try {

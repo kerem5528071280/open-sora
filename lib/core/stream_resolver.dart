@@ -86,11 +86,11 @@ class StreamResolver {
 
   /// Drops cached stream info and resolves a fresh media URL. Used by the
   /// media proxy when a URL starts rejecting later byte ranges mid-playback.
-  Future<ResolvedStream> refresh(Track track) async {
-    final key = _key(track.videoId, forDownload: false);
+  Future<ResolvedStream> refresh(Track track, {bool forDownload = false}) async {
+    final key = _key(track.videoId, forDownload: forDownload);
     _cache.remove(key);
     _inflight.remove(key);
-    return resolve(track);
+    return resolve(track, forDownload: forDownload);
   }
 
   Future<ResolvedStream> _resolveRemote(String videoId, String key, {required bool forDownload}) async {

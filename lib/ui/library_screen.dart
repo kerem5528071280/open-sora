@@ -555,10 +555,57 @@ class DownloadsScreen extends StatelessWidget {
 }
 
 /// Local (user-created) playlist page with rename/delete and track removal.
-class LocalPlaylistScreen extends StatelessWidget {
+class LocalPlaylistScreen extends StatefulWidget {
   const LocalPlaylistScreen({super.key, required this.playlistId});
 
   final String playlistId;
+
+  @override
+  State<LocalPlaylistScreen> createState() => _LocalPlaylistScreenState();
+}
+
+class _LocalPlaylistScreenState extends State<LocalPlaylistScreen> {
+  bool _downloadingAll = false;
+  int _dlDone = 0;
+  int _dlTotal = 0;
+
+  Future<void> _downloadAll(LocalPlaylist playlist) async {
+    if (playlist.tracks.isEmpty || _downloadingAll) return;
+    final library = context.read<LibraryController>();
+    final downloads = context.read<DownloadsController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final missing = playlist.tracks
+        .map((t) => t.videoId)
+        .where((id) => !library.isDownloaded(id))
+        .toSet()
+        .length;
+    if (missing == 0) {
+      showAppSnack(messenger, 'Tüm şarkılar zaten indirilmiş.');
+      return;
+    }
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Tümünü indir',
+      message: '$missing şarkı çevrimdışı için indirilecek. Devam edilsin mi?',
+      confirmLabel: 'İndir',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _downloadingAll = true;
+      _dlDone = 0;
+      _dlTotal = missing;
+    });
+    final count = await downloads.downloadAll(playlist.tracks, onProgress: (done, total) {
+      if (!mounted) return;
+      setState(() {
+        _dlDone = done;
+        _dlTotal = total;
+      });
+    });
+    if (!mounted) return;
+    setState(() => _downloadingAll = false);
+    showAppSnack(messenger, '$count / $missing şarkı indirildi');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -566,7 +613,7 @@ class LocalPlaylistScreen extends StatelessWidget {
     final handler = context.watch<AuraAudioHandler>();
     final messenger = ScaffoldMessenger.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final playlist = library.playlistById(playlistId);
+    final playlist = library.playlistById(widget.playlistId);
 
     if (playlist == null) {
       return Scaffold(
@@ -581,6 +628,12 @@ class LocalPlaylistScreen extends StatelessWidget {
 
     final tracks = playlist.tracks;
     final currentId = handler.current?.videoId;
+    final missingDownloads = tracks
+        .map((t) => t.videoId)
+        .where((id) => !library.isDownloaded(id))
+        .toSet()
+        .length;
+    final allDownloaded = tracks.isNotEmpty && missingDownloads == 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -679,8 +732,46 @@ class LocalPlaylistScreen extends StatelessWidget {
                                 label: const Text('Karıştır'),
                                 style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
                               ),
+                              OutlinedButton.icon(
+                                onPressed: tracks.isEmpty || _downloadingAll || allDownloaded
+                                    ? null
+                                    : () => _downloadAll(playlist),
+                                icon: Icon(
+                                  allDownloaded ? Icons.download_done_rounded : Icons.download_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _downloadingAll
+                                      ? 'İndiriliyor…'
+                                      : allDownloaded
+                                          ? 'Tümü indirildi'
+                                          : 'Tümünü indir',
+                                ),
+                                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+                              ),
                             ],
                           ),
+                          if (_downloadingAll && _dlTotal > 0) ...[
+                            const SizedBox(height: 12),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  LinearProgressIndicator(
+                                    value: _dlDone / _dlTotal,
+                                    minHeight: 5,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'İndiriliyor: $_dlDone / $_dlTotal',
+                                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

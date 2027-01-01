@@ -229,6 +229,24 @@ void main() {
     expect(requests, 1);
   });
 
+  test('downloadToFile writes an explicit target for offline downloads', () async {
+    final remote = _bytes(1800);
+    final client = MockClient((request) async => _rangeResponse(remote, request.headers['range']));
+    final cache = StreamCache(client: client, directory: tempDir, chunkSize: 800);
+    final target = File('${tempDir.path}/track.m4a');
+    final part = File('${tempDir.path}/.track.m4a.part');
+
+    final file = await cache.downloadToFile(
+      target: target,
+      part: part,
+      initial: _stream('https://example.test/audio.webm', remote.length),
+    );
+
+    expect(file.path, target.path);
+    expect(await file.readAsBytes(), remote);
+    expect(await part.exists(), isFalse);
+  });
+
   test('cancellation removes the partial file', () async {
     final remote = _bytes(5000);
     final client = MockClient((request) async => _rangeResponse(remote, request.headers['range']));

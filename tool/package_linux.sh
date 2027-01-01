@@ -12,7 +12,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 VERSION="$(awk '/^version:/ {print $2}' pubspec.yaml | cut -d+ -f1)"
-VERSION="${VERSION:-0.1.5}"
+VERSION="${VERSION:-0.1.6}"
 BUNDLE="${1:-$ROOT/build/linux/x64/release/bundle}"
 
 if [ ! -x "$BUNDLE/opensora" ]; then
