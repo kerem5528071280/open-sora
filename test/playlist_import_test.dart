@@ -101,6 +101,17 @@ String _spotifyHtml() {
   return '<html><body><script id="__NEXT_DATA__" type="application/json">${jsonEncode(nextData)}</script></body></html>';
 }
 
+String _linerHtml() {
+  return '''
+<html><head><title>Liner test</title></head><body>
+<h1 class="title">Liner Karışık &amp; Güzel</h1>
+<ol class="tracks">
+<li><a class="row" href="liner://track?id=C0ruAy8TpPo"><span class="n">1</span><img class="thumb" src="https://covers.tryliner.fun/a.jpg" alt="" width="40" height="40"><span><span class="name">Let You Break My Heart Again</span><span class="by">Laufey, Philharmonia Orchestra</span></span><span class="dur">4:30</span></a></li>
+<li><a class="row" href="liner://track?id=sc%3A123"><span class="n">2</span><img class="thumb" src="https://covers.tryliner.fun/b.jpg" alt="" width="40" height="40"><span><span class="name">Yabancı Şarkı</span><span class="by">Bilinmeyen Sanatçı</span></span><span class="dur">3:05</span></a></li>
+</ol></body></html>
+''';
+}
+
 void main() {
   group('parsePlaylistLink', () {
     test('parses Spotify URLs, URIs and share text', () {
@@ -125,6 +136,44 @@ void main() {
       expect(parsePlaylistLink(''), isNull);
       expect(parsePlaylistLink('merhaba dünya'), isNull);
       expect(parsePlaylistLink('https://example.com/playlist/abc'), isNull);
+    });
+
+    test('parses Liner share links, legacy links and deeplinks', () {
+      const uuid = '4c79f45f-515a-4ff3-8aaf-2b8296f12f45';
+      final current = parsePlaylistLink('https://liner.wtf/p/$uuid');
+      expect(current?.source, PlaylistImportSource.liner);
+      expect(current?.id, uuid);
+      final legacy = parsePlaylistLink('https://link.tryliner.fun/playlist?id=$uuid&si=x');
+      expect(legacy?.source, PlaylistImportSource.liner);
+      expect(legacy?.id, uuid);
+      final deeplink = parsePlaylistLink('liner://playlist?id=$uuid');
+      expect(deeplink?.source, PlaylistImportSource.liner);
+      expect(deeplink?.id, uuid);
+      final catalog = parsePlaylistLink('liner://playlist?id=VLPL1234567890abcdef');
+      expect(catalog?.source, PlaylistImportSource.youtubeMusic);
+      expect(catalog?.id, 'PL1234567890abcdef');
+    });
+  });
+
+  group('parseLinerShareHtml', () {
+    test('extracts playlist title and ordered track rows', () {
+      final data = parseLinerShareHtml(_linerHtml());
+      expect(data.title, 'Liner Karışık & Güzel');
+      expect(data.tracks, hasLength(2));
+      expect(data.totalTrackCount, isNull);
+      expect(data.tracks.first.id, 'C0ruAy8TpPo');
+      expect(data.tracks.first.title, 'Let You Break My Heart Again');
+      expect(data.tracks.first.artists, 'Laufey, Philharmonia Orchestra');
+      expect(data.tracks.first.durationMs, 270000);
+      expect(data.tracks.first.thumbnail, 'https://covers.tryliner.fun/a.jpg');
+      expect(data.tracks[1].id, 'sc:123');
+      expect(data.tracks[1].durationMs, 185000);
+    });
+
+    test('reads the total count when Liner truncates the share page at 100 tracks', () {
+      final data = parseLinerShareHtml('${_linerHtml()}<p class="hint more">The first 100 of 149 tracks. Open in Liner to see all of them.</p>');
+      expect(data.tracks, hasLength(2));
+      expect(data.totalTrackCount, 149);
     });
   });
 
@@ -246,6 +295,32 @@ void main() {
       expect(outcome.totalTracks, 2);
       expect(outcome.matchedTracks, 1);
       expect(outcome.unmatched.single, contains('Tamamen Bilinmeyen Parça'));
+      expect(library.playlists.length, 1);
+      await library.flush();
+      library.dispose();
+    });
+
+    test('imports a public Liner playlist directly by YouTube ids and matches other sources', () async {
+      final api = _FakeMusicApi(searchResults: {
+        'Yabancı Şarkı': [_track('yt-sc', 'Yabancı Şarkı', 'Bilinmeyen Sanatçı', seconds: 185)],
+      });
+      final client = MockClient((request) async {
+        if (request.url.host == 'liner.wtf' && request.url.path == '/p/4c79f45f-515a-4ff3-8aaf-2b8296f12f45') {
+          return http.Response(_linerHtml(), 200, headers: {'content-type': 'text/html; charset=utf-8'});
+        }
+        return http.Response('not found', 404);
+      });
+      final library = LibraryController();
+      final importer = PlaylistImporter(api: api, httpClient: client);
+      final outcome = await importer.importLink('https://liner.wtf/p/4c79f45f-515a-4ff3-8aaf-2b8296f12f45', library);
+      expect(outcome.sourceLabel, 'Liner');
+      expect(outcome.playlist.name, 'Liner Karışık & Güzel');
+      expect(outcome.totalTracks, 2);
+      expect(outcome.matchedTracks, 2);
+      expect(outcome.unmatched, isEmpty);
+      expect(outcome.playlist.tracks.map((t) => t.videoId), ['C0ruAy8TpPo', 'yt-sc']);
+      expect(outcome.playlist.tracks.first.artistLine, 'Laufey, Philharmonia Orchestra');
+      expect(outcome.playlist.tracks.first.duration, const Duration(minutes: 4, seconds: 30));
       expect(library.playlists.length, 1);
       await library.flush();
       library.dispose();

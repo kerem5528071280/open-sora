@@ -31,7 +31,7 @@ class LibraryScreen extends StatelessWidget {
   Future<void> _importPlaylist(BuildContext context) async {
     final outcome = await showPlaylistImportDialog(context);
     if (outcome == null || !context.mounted) return;
-    if (outcome.unmatched.isNotEmpty) {
+    if (outcome.unmatched.isNotEmpty || outcome.note != null) {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
@@ -42,28 +42,34 @@ class LibraryScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('${outcome.matchedTracks} / ${outcome.totalTracks} şarkı eşleştirildi. Eşleşmeyen ${outcome.unmatched.length} şarkı atlandı:'),
-                const SizedBox(height: 10),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 230),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final u in outcome.unmatched.take(40))
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 2),
-                            child: Text('• $u', style: const TextStyle(fontSize: 13, height: 1.3)),
-                          ),
-                        if (outcome.unmatched.length > 40)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text('… ve ${outcome.unmatched.length - 40} şarkı daha', style: const TextStyle(fontSize: 12.5)),
-                          ),
-                      ],
+                if (outcome.note != null) ...[
+                  Text(outcome.note!, style: const TextStyle(fontSize: 13, height: 1.35)),
+                  if (outcome.unmatched.isNotEmpty) const SizedBox(height: 10),
+                ],
+                if (outcome.unmatched.isNotEmpty) ...[
+                  Text('${outcome.matchedTracks} / ${outcome.totalTracks} şarkı eşleştirildi. Eşleşmeyen ${outcome.unmatched.length} şarkı atlandı:'),
+                  const SizedBox(height: 10),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 230),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final u in outcome.unmatched.take(40))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text('• $u', style: const TextStyle(fontSize: 13, height: 1.3)),
+                            ),
+                          if (outcome.unmatched.length > 40)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text('… ve ${outcome.unmatched.length - 40} şarkı daha', style: const TextStyle(fontSize: 12.5)),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -102,7 +108,7 @@ class LibraryScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            tooltip: 'Spotify / YouTube Music listesi içe aktar',
+            tooltip: 'Spotify / YouTube Music / Liner listesi içe aktar',
             onPressed: () => _importPlaylist(context),
             icon: const Icon(Icons.playlist_add_rounded),
           ),
@@ -188,7 +194,7 @@ class LibraryScreen extends StatelessWidget {
                                     textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                                   ),
                                   icon: const Icon(Icons.playlist_add_rounded, size: 18),
-                                  label: const Text('Spotify / YouTube Music içe aktar'),
+                                  label: const Text('Spotify / YouTube Music / Liner içe aktar'),
                                 ),
                               ),
                             ],

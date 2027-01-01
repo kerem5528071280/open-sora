@@ -60,7 +60,7 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
     if (_busy) return;
     final input = _controller.text.trim();
     if (input.isEmpty) {
-      setState(() => _error = 'Bir Spotify veya YouTube Music çalma listesi bağlantısı yapıştır.');
+      setState(() => _error = 'Bir Spotify, YouTube Music veya Liner çalma listesi bağlantısı yapıştır.');
       _focusNode.requestFocus();
       return;
     }
@@ -154,7 +154,7 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Spotify veya YouTube Music çalma listesi bağlantısını yapıştır; OpenSora şarkıları bulup Kitaplığına yerel bir liste olarak ekler.',
+                  'Spotify, YouTube Music veya Liner çalma listesi bağlantısını yapıştır; OpenSora şarkıları bulup Kitaplığına yerel bir liste olarak ekler.',
                   style: TextStyle(fontSize: 13, height: 1.4, color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 14),
@@ -173,7 +173,7 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
                     if (!_busy) _startImport();
                   },
                   decoration: InputDecoration(
-                    hintText: 'https://open.spotify.com/playlist/...\nhttps://music.youtube.com/playlist?list=...',
+                    hintText: 'https://open.spotify.com/playlist/...\nhttps://music.youtube.com/playlist?list=...\nhttps://liner.wtf/p/...',
                     hintMaxLines: 2,
                     prefixIcon: const Icon(Icons.link_rounded),
                     suffixIcon: IconButton(
@@ -256,7 +256,8 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
                       const SizedBox(height: 5),
                       Text(
                         '• Spotify: herkese açık çalma listesi; ilk 100 şarkı başlık, sanatçı ve süreye göre YouTube Music ile eşleştirilir, bulunamayanlar atlanır.\n'
-                        '• YouTube Music: herkese açık veya bağlantıya sahip liste; tüm sayfalar alınır. Özel listeler için Google girişi gerekir.',
+                        '• YouTube Music: herkese açık veya bağlantıya sahip liste; tüm sayfalar alınır. Özel listeler için Google girişi gerekir.\n'
+                        '• Liner: herkese açık paylaşım bağlantısı (liner.wtf/p/...); şarkılar YouTube kimlikleriyle doğrudan alınır, YouTube dışı kaynaklar eşleştirilir.',
                         style: TextStyle(fontSize: 12, height: 1.4, color: scheme.onSurfaceVariant),
                       ),
                     ],

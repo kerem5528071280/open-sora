@@ -14,7 +14,7 @@ import 'library_controller.dart';
 export '../core/playlist_matcher.dart';
 
 /// Where a pasted playlist link comes from.
-enum PlaylistImportSource { spotify, youtubeMusic }
+enum PlaylistImportSource { spotify, youtubeMusic, liner }
 
 /// A recognised playlist link / URI.
 class ParsedPlaylistLink {
@@ -39,6 +39,35 @@ ParsedPlaylistLink? parsePlaylistLink(String input) {
   final spotifyWeb = RegExp(r'(?:open|play)\.spotify\.com/(?:intl-[a-z-]+/)?(?:embed/)?playlist/([A-Za-z0-9]+)').firstMatch(text);
   if (spotifyWeb != null) {
     return ParsedPlaylistLink(source: PlaylistImportSource.spotify, id: spotifyWeb.group(1)!);
+  }
+
+  // Liner share links and deeplinks:
+  //   https://liner.wtf/p/<id>
+  //   https://link.tryliner.fun/playlist?id=<id>
+  //   liner://playlist?id=<id>
+  String? linerId;
+  final linerPath = RegExp(r'https?://(?:www\.)?liner\.wtf/p/([A-Za-z0-9_%:-]{8,128})').firstMatch(text);
+  if (linerPath != null) {
+    linerId = linerPath.group(1);
+  } else {
+    final linerQuery = RegExp(r'(?:https?://(?:link\.tryliner\.fun|liner\.wtf)/playlist|liner://playlist)\?(?:[^\s#]*&)?id=([A-Za-z0-9_%:-]{8,128})').firstMatch(text);
+    if (linerQuery != null) linerId = linerQuery.group(1);
+  }
+  if (linerId != null) {
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(linerId);
+    } catch (_) {
+      decoded = linerId;
+    }
+    // Liner deeplinks can point at catalog YouTube playlists too.
+    final ytCatalog = RegExp(r'^(?:VL)?((?:PL|OLAK5uy_|RD|LL|FL)[A-Za-z0-9_-]{8,})$').firstMatch(decoded);
+    if (ytCatalog != null) {
+      return ParsedPlaylistLink(source: PlaylistImportSource.youtubeMusic, id: ytCatalog.group(1)!);
+    }
+    if (RegExp(r'^[A-Za-z0-9_-]{8,64}$').hasMatch(decoded)) {
+      return ParsedPlaylistLink(source: PlaylistImportSource.liner, id: decoded);
+    }
   }
 
   // YouTube Music / YouTube playlist link.
@@ -77,6 +106,7 @@ class PlaylistImportOutcome {
     required this.matchedTracks,
     required this.unmatched,
     required this.sourceLabel,
+    this.note,
   });
 
   final LocalPlaylist playlist;
@@ -84,6 +114,7 @@ class PlaylistImportOutcome {
   final int matchedTracks;
   final List<String> unmatched;
   final String sourceLabel;
+  final String? note;
 }
 
 class PlaylistImportProgress {
@@ -107,6 +138,109 @@ class PlaylistImportException implements Exception {
 
 class PlaylistImportCancelled implements Exception {
   const PlaylistImportCancelled();
+}
+
+/// One track parsed from a public Liner share page.
+class LinerTrackRow {
+  const LinerTrackRow({
+    required this.id,
+    required this.title,
+    this.artists = '',
+    this.durationMs,
+    this.thumbnail = '',
+  });
+
+  final String id;
+  final String title;
+  final String artists;
+  final int? durationMs;
+  final String thumbnail;
+}
+
+class LinerPlaylistData {
+  const LinerPlaylistData({required this.title, required this.tracks, this.totalTrackCount});
+
+  final String title;
+  final List<LinerTrackRow> tracks;
+
+  /// Total track count announced by the share page when it truncates the list
+  /// (Liner share pages currently show at most the first 100 tracks).
+  final int? totalTrackCount;
+}
+
+String _decodeHtmlEntities(String input) {
+  var text = input.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
+    final code = int.tryParse(m.group(1)!, radix: 16);
+    return code == null ? m.group(0)! : String.fromCharCode(code);
+  });
+  text = text.replaceAllMapped(RegExp(r'&#([0-9]+);'), (m) {
+    final code = int.tryParse(m.group(1)!);
+    return code == null ? m.group(0)! : String.fromCharCode(code);
+  });
+  return text
+      .replaceAll('&amp;', '&')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'")
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+}
+
+/// Parses the server-rendered HTML behind `https://liner.wtf/p/<id>`.
+/// Public Liner share pages include the full ordered track list with
+/// `liner://track?id=<videoId>` links, titles, artists, durations and covers.
+LinerPlaylistData parseLinerShareHtml(String html) {
+  var title = '';
+  final titleMatch = RegExp(r'<h1[^>]*class="title"[^>]*>(.*?)</h1>', dotAll: true).firstMatch(html);
+  if (titleMatch != null) title = _decodeHtmlEntities(titleMatch.group(1)!);
+  if (title.isEmpty) {
+    final ogTitle = RegExp(r'<meta[^>]*property="og:title"[^>]*content="([^"]*)"', caseSensitive: false).firstMatch(html) ??
+        RegExp(r'<meta[^>]*content="([^"]*)"[^>]*property="og:title"', caseSensitive: false).firstMatch(html);
+    if (ogTitle != null) title = _decodeHtmlEntities(ogTitle.group(1)!);
+  }
+  if (title.isEmpty) {
+    final docTitle = RegExp(r'<title[^>]*>(.*?)</title>', dotAll: true, caseSensitive: false).firstMatch(html);
+    if (docTitle != null) title = _decodeHtmlEntities(docTitle.group(1)!);
+  }
+  if (title.isEmpty) title = 'Liner çalma listesi';
+
+  final tracks = <LinerTrackRow>[];
+  final rowRe = RegExp(r'<a[^>]*href="liner://track\?id=([^"]+)"[^>]*>(.*?)</a>', dotAll: true);
+  for (final row in rowRe.allMatches(html)) {
+    final rawId = _decodeHtmlEntities(row.group(1)!);
+    String id;
+    try {
+      id = Uri.decodeComponent(rawId);
+    } catch (_) {
+      id = rawId;
+    }
+    if (id.isEmpty) continue;
+    final inner = row.group(2)!;
+    final nameMatch = RegExp(r'<span[^>]*class="name"[^>]*>(.*?)</span>', dotAll: true).firstMatch(inner);
+    final byMatch = RegExp(r'<span[^>]*class="by"[^>]*>(.*?)</span>', dotAll: true).firstMatch(inner);
+    final durMatch = RegExp(r'<span[^>]*class="dur"[^>]*>(.*?)</span>', dotAll: true).firstMatch(inner);
+    final imgTag = RegExp(r'<img[^>]*>').firstMatch(inner)?.group(0);
+    final thumbMatch = imgTag == null ? null : RegExp(r'src="([^"]+)"').firstMatch(imgTag);
+    final name = nameMatch == null ? '' : _decodeHtmlEntities(nameMatch.group(1)!);
+    if (name.isEmpty) continue;
+    final artists = byMatch == null ? '' : _decodeHtmlEntities(byMatch.group(1)!);
+    final dur = durMatch == null ? '' : _decodeHtmlEntities(durMatch.group(1)!);
+    final duration = parseClock(dur);
+    final thumb = thumbMatch == null ? '' : _decodeHtmlEntities(thumbMatch.group(1)!);
+    tracks.add(LinerTrackRow(
+      id: id,
+      title: name,
+      artists: artists,
+      durationMs: duration?.inMilliseconds,
+      thumbnail: thumb,
+    ));
+  }
+  final parsedTotal = RegExp(r'first\s+\d+\s+of\s+(\d+)\s+tracks', caseSensitive: false).firstMatch(html);
+  final totalTrackCount = parsedTotal == null ? null : int.tryParse(parsedTotal.group(1)!);
+  return LinerPlaylistData(title: title, tracks: tracks, totalTrackCount: totalTrackCount);
 }
 
 typedef PlaylistProgressCallback = void Function(PlaylistImportProgress progress);
@@ -140,7 +274,7 @@ class PlaylistImporter {
     final parsed = parsePlaylistLink(input);
     if (parsed == null) {
       throw const PlaylistImportException(
-        'Bağlantı tanınamadı. OpenSora Spotify veya YouTube Music çalma listesi bağlantılarını içe aktarabilir.',
+        'Bağlantı tanınamadı. OpenSora Spotify, YouTube Music veya Liner çalma listesi bağlantılarını içe aktarabilir.',
       );
     }
     try {
@@ -149,6 +283,8 @@ class PlaylistImporter {
           return await _importSpotify(parsed.id, library, onProgress: onProgress, isCancelled: isCancelled);
         case PlaylistImportSource.youtubeMusic:
           return await _importYouTubeMusic(parsed.id, library, onProgress: onProgress, isCancelled: isCancelled);
+        case PlaylistImportSource.liner:
+          return await _importLiner(parsed.id, library, onProgress: onProgress, isCancelled: isCancelled);
       }
     } on PlaylistImportException {
       rethrow;
@@ -230,6 +366,98 @@ class PlaylistImporter {
       matchedTracks: tracks.length,
       unmatched: const [],
       sourceLabel: 'YouTube Music',
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Liner
+  // ---------------------------------------------------------------------------
+
+  Future<PlaylistImportOutcome> _importLiner(
+    String playlistId,
+    LibraryController library, {
+    PlaylistProgressCallback? onProgress,
+    CancelCheck? isCancelled,
+  }) async {
+    onProgress?.call(const PlaylistImportProgress(message: 'Liner listesi alınıyor…'));
+    final uri = Uri.https('liner.wtf', '/p/$playlistId');
+    final res = await _http.get(uri, headers: {
+      'User-Agent': _spotifyUserAgent,
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.8',
+    }).timeout(const Duration(seconds: 20));
+    if (res.statusCode == 404) {
+      throw const PlaylistImportException(
+        'Liner listesi bulunamadı. Listenin herkese açık paylaşıldığından emin ol (Liner → Paylaş → Bağlantıyı kopyala).',
+      );
+    }
+    if (res.statusCode == 429) {
+      throw const PlaylistImportException('Liner çok fazla istek aldı; biraz sonra tekrar dene.');
+    }
+    if (res.statusCode != 200) {
+      throw PlaylistImportException('Liner listesi alınamadı (HTTP ${res.statusCode}).');
+    }
+    _checkCancelled(isCancelled);
+    final data = parseLinerShareHtml(utf8.decode(res.bodyBytes, allowMalformed: true));
+    if (data.tracks.isEmpty) {
+      throw const PlaylistImportException(
+        'Bu Liner bağlantısında çalma listesi şarkıları bulunamadı. Listenin herkese açık olduğundan emin ol.',
+      );
+    }
+
+    final tracks = <Track>[];
+    final unmatched = <String>[];
+    final seen = <String>{};
+    for (var i = 0; i < data.tracks.length; i++) {
+      _checkCancelled(isCancelled);
+      final row = data.tracks[i];
+      Track? track;
+      if (RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(row.id)) {
+        // Liner share pages expose the YouTube video id directly, so no
+        // search is needed for regular tracks.
+        track = Track(
+          videoId: row.id,
+          title: row.title,
+          artists: row.artists.isEmpty ? const [] : [ArtistRef(name: row.artists)],
+          duration: row.durationMs != null ? Duration(milliseconds: row.durationMs!) : null,
+          thumbnail: row.thumbnail,
+        );
+      } else {
+        // Non-YouTube sources (e.g. SoundCloud) are matched by metadata.
+        track = await _matchCandidate(
+          ImportedTrackCandidate(title: row.title, artists: row.artists, durationMs: row.durationMs),
+          isCancelled,
+        );
+      }
+      if (track != null && seen.add(track.videoId)) {
+        tracks.add(track);
+      } else {
+        unmatched.add(row.artists.isEmpty ? row.title : '${row.title} — ${row.artists}');
+      }
+      if (i % 4 == 0) {
+        onProgress?.call(PlaylistImportProgress(
+          message: 'Liner şarkıları hazırlanıyor',
+          current: i + 1,
+          total: data.tracks.length,
+        ));
+      }
+    }
+    _checkCancelled(isCancelled);
+    if (tracks.isEmpty) {
+      throw const PlaylistImportException('Liner listesindeki şarkılar YouTube Music kataloğunda eşleştirilemedi.');
+    }
+    final totalAnnounced = data.totalTrackCount;
+    final note = totalAnnounced != null && totalAnnounced > data.tracks.length
+        ? 'Liner paylaşım sayfası listenin yalnızca ilk ${data.tracks.length} şarkısını gösteriyor ($totalAnnounced şarkının). Kalan ${totalAnnounced - data.tracks.length} şarkı Liner paylaşım sayfasında listelenmediği için alınamadı.'
+        : null;
+    final playlist = library.createPlaylist(data.title, initialTracks: tracks);
+    return PlaylistImportOutcome(
+      playlist: playlist,
+      totalTracks: data.tracks.length,
+      matchedTracks: tracks.length,
+      unmatched: unmatched,
+      sourceLabel: 'Liner',
+      note: note,
     );
   }
 

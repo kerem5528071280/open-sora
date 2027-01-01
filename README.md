@@ -13,7 +13,7 @@
 - **Arka planda çalma** — Android'de medya bildirimi ve kilit ekranı kontrolleri (`audio_service`), masaüstünde mini oynatıcı ve tam ekran oynatıcı.
 - **Canlı şarkı sözleri** — karaoke tarzı kelime/hece kelime akan sözler, otomatik yükseltilen kaynaklar, söz kayması ayarı, enstrümantal ara göstergesi ve tam ekran söz ekranı.
 - **Otomatik radyo** — sıradaki parçalar azalınca benzer şarkılarla sıra kendiliğinden devam eder.
-- **Çalma listesi içe aktarma** — Spotify ve YouTube Music bağlantılarını yapıştırarak Kitaplığa yerel çalma listesi olarak ekleme; Spotify parçaları başlık/sanatçı/süreye göre YouTube Music kataloğunda otomatik eşleştirilir.
+- **Çalma listesi içe aktarma** — Spotify, YouTube Music ve Liner bağlantılarını yapıştırarak Kitaplığa yerel çalma listesi olarak ekleme; Liner'da YouTube kimlikleri doğrudan alınır, Spotify parçaları başlık/sanatçı/süreye göre YouTube Music kataloğunda otomatik eşleştirilir.
 - **Google Drive ile cihaz senkronu** — telefonda ve bilgisayarda aynı Google hesabına bağlan; beğeniler, çalma listeleri ve son çalınanlar Drive'daki `OpenSora` klasöründe saklanır. Ekstra sunucu, QR veya şifre yok.
 - **Dışa aktarma** — yerel çalma listelerini resmi OAuth ile Spotify veya YouTube Music'te özel bir listeye aktarma; eşleşmeyen/eklenemeyen şarkıların raporu.
 - **Kitaplık** — beğenilenler, yerel çalma listeleri (oluşturma, ad değiştirme, silme, şarkı ekleme/çıkarma), son çalınanlar, arama geçmişi.
@@ -57,14 +57,15 @@ Söz sağlayıcıları ve atıflar: [LRCLIB](https://lrclib.net), [LiriQo](https
 
 ![OpenSora çalma listesi içe aktarma](docs/screenshot-import.png)
 
-Kitaplık ekranının sağ üstündeki **liste ekle** simgesine (veya boş kitaplıktaki "Spotify / YouTube Music içe aktar" düğmesine) bas, bağlantıyı yapıştır (panodan yapıştırma düğmesi de var) ve **İçe aktar**'a dokun. İçe aktarma ilerlemesi diyalogda gösterilir; işlem sırasında vazgeçebilirsin.
+Kitaplık ekranının sağ üstündeki **liste ekle** simgesine (veya boş kitaplıktaki "Spotify / YouTube Music / Liner içe aktar" düğmesine) bas, bağlantıyı yapıştır (panodan yapıştırma düğmesi de var) ve **İçe aktar**'a dokun. İçe aktarma ilerlemesi diyalogda gösterilir; işlem sırasında vazgeçebilirsin.
 
 Desteklenen bağlantılar:
 
 - **Spotify:** `https://open.spotify.com/playlist/...`, `https://open.spotify.com/intl-tr/playlist/...`, `spotify:playlist:...` veya paylaşım metni. Liste herkese açık olmalıdır; Spotify'ın genel embed sayfası kullanıldığı için **ilk 100 şarkı** alınır. Her parça başlık, sanatçı ve süre benzerliğine göre YouTube Music arama sonuçlarıyla eşleştirilir (kapak/remix/canlı sürüm cezaları uygulanır). Eşleşmeyen şarkılar atlanır ve işlem sonunda liste hâlinde gösterilir.
 - **YouTube Music:** `https://music.youtube.com/playlist?list=...`, `https://www.youtube.com/playlist?list=...` veya `PL...` / `OLAK5uy_...` gibi liste kimliği. Liste herkese açık veya bağlantıya sahip olmalıdır; tüm sayfalar devam belirteçleriyle sonuna kadar alınır. **Özel listeler** Google hesabı girişi gerektirdiğinden içe aktarılamaz.
+- **Liner:** `https://liner.wtf/p/<id>`, eski `https://link.tryliner.fun/playlist?id=<id>` veya `liner://playlist?id=<id>` bağlantıları. Liste **herkese açık paylaşılmış** olmalıdır (Liner → Paylaş → Bağlantıyı kopyala). Liner paylaşım sayfası YouTube video kimlikleriyle birlikte başlık, sanatçı, süre ve kapağı içerdiği için şarkılar doğrudan alınır; SoundCloud gibi YouTube dışı kaynaklar başlık/sanatçı/süreyle YouTube Music'te aranır. Liner'ın kendi hesabına giriş gerekmez. Liner paylaşım sayfası listenin en fazla **ilk 100 şarkısını** gösterir; daha uzun listelerde ilk 100 şarkı alınır ve kalanlar için uyarı gösterilir. Sayfa yapısı değişirse içe aktarma güncellenmelidir.
 
-İçe aktarılan liste, diğer yerel listeler gibi Kitaplık'ta saklanır (JSON), oynatılabilir, sıraya alınabilir ve çevrimdışı indirilebilir. Spotify veya Google hesabı/çerezi kullanılmaz; yalnızca herkese açık liste sayfası ve InnerTube aramaları kullanılır.
+İçe aktarılan liste, diğer yerel listeler gibi Kitaplık'ta saklanır (JSON), oynatılabilir, sıraya alınabilir ve çevrimdışı indirilebilir. Spotify veya Google hesabı/çerezi kullanılmaz; herkese açık liste sayfası ve InnerTube aramaları kullanılır. Liner içe aktarma yalnızca herkese açık paylaşım sayfasını okur.
 
 ## Google Drive senkronu ve dışa aktarma
 
