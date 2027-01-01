@@ -6,7 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
-import '../core/media_proxy.dart';
+import '../core/stream_cache.dart';
 import '../core/models.dart';
 import '../core/music_api.dart';
 import '../core/stream_resolver.dart';
@@ -79,6 +79,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   bool _advancing = false;
   bool _radioLoading = false;
   int _loadSeq = 0;
+  String? _prefetchingVideoId;
   int _errorStreak = 0;
   double _volume = 1.0;
   String? _lastError;
@@ -107,7 +108,9 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   bool get isPlaying => _player.playing && _player.processingState != ProcessingState.completed;
   bool get isStopped => current != null && _player.processingState == ProcessingState.idle;
   bool get isLoading =>
-      _player.processingState == ProcessingState.loading || _player.processingState == ProcessingState.buffering;
+      _loading ||
+      _player.processingState == ProcessingState.loading ||
+      _player.processingState == ProcessingState.buffering;
   Duration get position => _player.position;
   double get volume => _volume;
   Duration? get duration {
@@ -233,14 +236,32 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
     mediaItem.add(_toMediaItem(track));
     _notify();
     try {
+      if (_player.playing) {
+        try {
+          await _player.pause();
+        } catch (_) {}
+        if (seq != _loadSeq || _disposed) return;
+      }
       final stream = await resolver.resolve(track);
       if (seq != _loadSeq || _disposed) return;
+      String playPath;
       if (stream.isLocal) {
-        await _player.setFilePath(stream.url);
+        playPath = stream.url;
       } else {
-        final playable = await ChunkedMediaProxy.instance.serve(stream, refresh: () => resolver.refresh(track));
-        await _player.setUrl(playable.toString());
+        // Download the track completely to a local cache file first. Playing a
+        // local file keeps network hiccups, expiring googlevideo tokens and
+        // libmpv's short network timeout out of the playback path entirely.
+        final key = StreamCache.keyFor(track.videoId, stream, settings.quality.name);
+        final file = await StreamCache.instance.ensureCached(
+          key: key,
+          stream: stream,
+          refresh: () => resolver.refresh(track),
+          isCancelled: () => seq != _loadSeq || _disposed,
+        );
+        if (seq != _loadSeq || _disposed) return;
+        playPath = file.path;
       }
+      await _player.setFilePath(playPath);
       if (seq != _loadSeq || _disposed) return;
       _loading = false;
       mediaItem.add(_toMediaItem(track, url: stream.url));
@@ -253,9 +274,10 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
       unawaited(_prefetchNext());
       unawaited(_maybeExtendRadio());
     } catch (error) {
-      _loading = false;
       if (seq != _loadSeq || _disposed) return;
+      _loading = false;
       if (error is PlayerInterruptedException) return;
+      if (error is StreamCacheCancelled) return;
       _lastError = _friendlyError(error);
       _notify();
       _broadcast();
@@ -265,7 +287,24 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
 
   Future<void> _prefetchNext() async {
     final nextIndex = _index + 1;
-    if (nextIndex < _queue.length) await resolver.prefetch(_queue[nextIndex]);
+    if (nextIndex >= _queue.length) return;
+    final track = _queue[nextIndex];
+    if (_prefetchingVideoId != null) return;
+    _prefetchingVideoId = track.videoId;
+    try {
+      final stream = await resolver.resolve(track);
+      if (stream.isLocal) return;
+      final key = StreamCache.keyFor(track.videoId, stream, settings.quality.name);
+      await StreamCache.instance.ensureCached(
+        key: key,
+        stream: stream,
+        refresh: () => resolver.refresh(track),
+      );
+    } catch (_) {
+      // Prefetch is best effort; playback will retry when the track starts.
+    } finally {
+      if (_prefetchingVideoId == track.videoId) _prefetchingVideoId = null;
+    }
   }
 
   void _handleLoadFailure() {
@@ -293,6 +332,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
 
   String _friendlyError(Object error) {
     if (error is MusicApiException) return error.message;
+    if (error is StreamCacheException) return error.message;
     if (error is PlayerException) return 'Oynatma hatası: ${error.message ?? 'bilinmeyen'}';
     final s = error.toString();
     if (s.contains('SocketException') || s.contains('Failed host lookup')) return 'İnternet bağlantısı yok.';
@@ -439,6 +479,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
   Future<void> play() async {
     _errorStreak = 0;
     if (_index < 0 || _queue.isEmpty) return;
+    if (_loading) return;
     if (_player.playing && _player.processingState != ProcessingState.completed) return;
     final state = _player.processingState;
     if (state == ProcessingState.completed) {
