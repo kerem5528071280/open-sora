@@ -476,7 +476,7 @@ class PlaylistExporter {
   // YouTube Music
   // ---------------------------------------------------------------------------
 
-  String get _googleRedirectUri => 'http://127.0.0.1:$_googleRedirectPort/callback';
+  String get _googleRedirectUri => 'http://127.0.0.1:$_googleRedirectPort';
 
   Future<OAuthToken> connectYouTubeMusic() async {
     if (!youtubeConfigured) {
@@ -502,6 +502,7 @@ class PlaylistExporter {
     final code = await runOAuthLoopback(
       authUri: authUri,
       port: _googleRedirectPort,
+      callbackPath: '/',
       expectedState: state,
       launcher: _browserLauncher,
       successMessage: 'YouTube Music bağlandı. Bu sekmeyi kapatıp OpenSora\'ya dönebilirsin.',

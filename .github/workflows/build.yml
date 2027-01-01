@@ -15,7 +15,6 @@ jobs:
     name: Android APK
     runs-on: ubuntu-latest
     env:
-      OPENSORA_API_URL: ${{ vars.OPENSORA_API_URL }}
       SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -34,7 +33,6 @@ jobs:
       - name: Build Android APK
         run: |
           DEFINES=()
-          if [ -n "$OPENSORA_API_URL" ]; then DEFINES+=("--dart-define=OPENSORA_API_URL=$OPENSORA_API_URL"); fi
           if [ -n "$SPOTIFY_CLIENT_ID" ]; then DEFINES+=("--dart-define=SPOTIFY_CLIENT_ID=$SPOTIFY_CLIENT_ID"); fi
           if [ -n "$GOOGLE_CLIENT_ID" ]; then DEFINES+=("--dart-define=GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"); fi
           if [ -n "$GOOGLE_CLIENT_SECRET" ]; then DEFINES+=("--dart-define=GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET"); fi
@@ -48,7 +46,6 @@ jobs:
     name: Linux x64
     runs-on: ubuntu-latest
     env:
-      OPENSORA_API_URL: ${{ vars.OPENSORA_API_URL }}
       SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -69,7 +66,6 @@ jobs:
       - name: Build Linux
         run: |
           DEFINES=()
-          if [ -n "$OPENSORA_API_URL" ]; then DEFINES+=("--dart-define=OPENSORA_API_URL=$OPENSORA_API_URL"); fi
           if [ -n "$SPOTIFY_CLIENT_ID" ]; then DEFINES+=("--dart-define=SPOTIFY_CLIENT_ID=$SPOTIFY_CLIENT_ID"); fi
           if [ -n "$GOOGLE_CLIENT_ID" ]; then DEFINES+=("--dart-define=GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID"); fi
           if [ -n "$GOOGLE_CLIENT_SECRET" ]; then DEFINES+=("--dart-define=GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET"); fi
@@ -89,7 +85,6 @@ jobs:
     name: Windows x64
     runs-on: windows-latest
     env:
-      OPENSORA_API_URL: ${{ vars.OPENSORA_API_URL }}
       SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -105,7 +100,6 @@ jobs:
         shell: pwsh
         run: |
           $defines = @()
-          if ($env:OPENSORA_API_URL) { $defines += "--dart-define=OPENSORA_API_URL=$env:OPENSORA_API_URL" }
           if ($env:SPOTIFY_CLIENT_ID) { $defines += "--dart-define=SPOTIFY_CLIENT_ID=$env:SPOTIFY_CLIENT_ID" }
           if ($env:GOOGLE_CLIENT_ID) { $defines += "--dart-define=GOOGLE_CLIENT_ID=$env:GOOGLE_CLIENT_ID" }
           if ($env:GOOGLE_CLIENT_SECRET) { $defines += "--dart-define=GOOGLE_CLIENT_SECRET=$env:GOOGLE_CLIENT_SECRET" }

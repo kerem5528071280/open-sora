@@ -11,8 +11,8 @@ import 'core/lyrics_service.dart';
 import 'core/models.dart';
 import 'core/music_api.dart';
 import 'core/stream_resolver.dart';
-import 'data/account_controller.dart';
 import 'data/downloads_controller.dart';
+import 'data/drive_sync_controller.dart';
 import 'data/library_controller.dart';
 import 'data/playlist_exporter.dart';
 import 'data/settings_controller.dart';
@@ -41,8 +41,8 @@ Future<void> main() async {
   final library = LibraryController();
   await library.init();
 
-  final account = AccountController(library: library);
-  await account.init();
+  final driveSync = DriveSyncController(library: library, prefs: prefs);
+  await driveSync.init();
   final playlistExporter = PlaylistExporter();
   await playlistExporter.init();
 
@@ -79,7 +79,7 @@ Future<void> main() async {
         ChangeNotifierProvider<LibraryController>.value(value: library),
         ChangeNotifierProvider<DownloadsController>.value(value: downloads),
         ChangeNotifierProvider<AuraAudioHandler>.value(value: handler),
-        ChangeNotifierProvider<AccountController>.value(value: account),
+        ChangeNotifierProvider<DriveSyncController>.value(value: driveSync),
         Provider<PlaylistExporter>.value(value: playlistExporter),
         Provider<MusicApi>.value(value: api),
         Provider<LyricsService>.value(value: lyricsService),

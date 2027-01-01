@@ -5,11 +5,11 @@ import '../core/format.dart';
 import '../core/models.dart';
 import '../core/music_api.dart';
 import '../core/stream_resolver.dart';
-import '../data/account_controller.dart';
 import '../data/downloads_controller.dart';
+import '../data/drive_sync_controller.dart';
 import '../data/library_controller.dart';
 import '../data/settings_controller.dart';
-import 'account_screen.dart';
+import 'drive_sync_screen.dart';
 import 'track_actions.dart';
 import 'widgets/cover_art.dart';
 
@@ -21,7 +21,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsController>();
     final library = context.watch<LibraryController>();
-    final account = context.watch<AccountController>();
+    final drive = context.watch<DriveSyncController>();
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -142,36 +142,34 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
               _Group(
-                title: 'Hesap ve senkron',
+                title: 'Google Drive senkronu',
                 children: [
                   ListTile(
                     leading: Icon(
-                      account.isLoggedIn ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
-                      color: account.isLoggedIn ? scheme.primary : scheme.onSurfaceVariant,
+                      drive.isConnected ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                      color: drive.isConnected ? scheme.primary : scheme.onSurfaceVariant,
                     ),
                     title: Text(
-                      account.isLoggedIn ? account.user!.email : 'Giriş yap veya hesap oluştur',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      drive.isConnected ? 'Google Drive bağlı' : 'Google Drive ile bağlan',
                       style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      account.isLoggedIn
-                          ? (account.syncing
+                      drive.isConnected
+                          ? (drive.syncing
                               ? 'Senkronize ediliyor…'
-                              : account.syncError ?? 'Beğeniler, listeler ve geçmiş cihazlar arasında eşitleniyor')
-                          : 'Telefon ve bilgisayar arasında kitaplığını eşitle',
+                              : drive.syncError ?? 'Beğeniler, listeler ve geçmiş Drive\'ındaki OpenSora klasöründe eşitleniyor')
+                          : 'Telefon ve bilgisayar arasında kitaplığını Drive ile eşitle',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.3,
-                        color: account.syncError != null && account.isLoggedIn ? scheme.error : scheme.onSurfaceVariant,
+                        color: drive.syncError != null && drive.isConnected ? scheme.error : scheme.onSurfaceVariant,
                       ),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
+                      MaterialPageRoute<void>(builder: (_) => const DriveSyncScreen()),
                     ),
                   ),
                 ],
