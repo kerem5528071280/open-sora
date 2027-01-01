@@ -69,6 +69,45 @@ void main() {
     expect(ranges, ['bytes=0-99', 'bytes=100-199', 'bytes=200-249']);
   });
 
+  test('refreshes the resolved URL when later byte ranges keep returning 403', () async {
+    final remote = _bytes(260);
+    var refreshCalls = 0;
+    final proxy = ChunkedMediaProxy(
+      chunkSize: 100,
+      client: MockClient((request) async {
+        final range = request.headers['range']!;
+        final start = int.tryParse(RegExp(r'^bytes=(\d+)-').firstMatch(range)?.group(1) ?? '0') ?? 0;
+        if (request.url.host == 'stale.test' && start >= 100) {
+          return http.Response('forbidden', 403);
+        }
+        return _rangeResponse(remote, range);
+      }),
+    );
+    addTearDown(proxy.close);
+    final uri = await proxy.serve(
+      ResolvedStream(
+        url: 'https://stale.test/audio.webm',
+        isLocal: false,
+        mimeType: 'audio/webm',
+        contentLength: remote.length,
+      ),
+      refresh: () async {
+        refreshCalls++;
+        return ResolvedStream(
+          url: 'https://fresh.test/audio.webm',
+          isLocal: false,
+          mimeType: 'audio/webm',
+          contentLength: remote.length,
+        );
+      },
+    );
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final received = await _read(client, uri, range: 'bytes=0-');
+    expect(received, remote);
+    expect(refreshCalls, greaterThanOrEqualTo(1));
+  });
+
   test('retries a transient 403 on a later chunk and supports seek ranges', () async {
     final remote = _bytes(260);
     var failedOnce = false;

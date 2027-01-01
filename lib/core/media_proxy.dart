@@ -26,17 +26,20 @@ class ChunkedMediaProxy {
   final int _chunkSize;
 
   final http.Client _client;
-  final Map<String, ResolvedStream> _streams = {};
+  final Map<String, _ServedStream> _streams = {};
   final Random _random = Random.secure();
 
   Future<HttpServer>? _starting;
   HttpServer? _server;
 
   /// Registers [stream] and returns a loopback URL the player can open.
-  Future<Uri> serve(ResolvedStream stream) async {
+  ///
+  /// [refresh] can re-resolve the track to a fresh googlevideo URL when an
+  /// upstream range request keeps failing midway through playback.
+  Future<Uri> serve(ResolvedStream stream, {Future<ResolvedStream> Function()? refresh}) async {
     final server = await (_starting ??= _start());
     final token = _newToken();
-    _streams[token] = stream;
+    _streams[token] = _ServedStream(stream, refresh);
     if (_streams.length > 512) {
       _streams.remove(_streams.keys.first);
     }
@@ -90,13 +93,13 @@ class ChunkedMediaProxy {
         final dot = name.indexOf('.');
         token = dot < 0 ? name : name.substring(0, dot);
       }
-      final stream = token == null ? null : _streams[token];
-      if (stream == null) {
+      final entry = token == null ? null : _streams[token];
+      if (entry == null) {
         request.response.statusCode = HttpStatus.notFound;
         await request.response.close();
         return;
       }
-      await _serve(request, stream);
+      await _serve(request, entry);
     } catch (_) {
       try {
         await request.response.close();
@@ -104,7 +107,8 @@ class ChunkedMediaProxy {
     }
   }
 
-  Future<void> _serve(HttpRequest request, ResolvedStream stream) async {
+  Future<void> _serve(HttpRequest request, _ServedStream entry) async {
+    final stream = entry.stream;
     final response = request.response;
     var total = stream.contentLength;
     if (total <= 0) {
@@ -163,59 +167,76 @@ class ChunkedMediaProxy {
     response.bufferOutput = false;
     var clientClosed = false;
 
-    final uri = Uri.parse(stream.url);
+    var uri = Uri.parse(stream.url);
     var pos = start;
     try {
       while ((end < 0 || pos <= end) && !clientClosed) {
         final chunkEnd = end < 0 ? pos + _chunkSize - 1 : min(end, pos + _chunkSize - 1);
         http.StreamedResponse? up;
-        // googlevideo occasionally rejects a bounded range with a transient
-        // 403/429/5xx. Retry the same range (with a fresh request) rather than
-        // closing the player's stream after the first chunk.
-        for (var attempt = 0; attempt < 3; attempt++) {
-          final upstream = http.Request('GET', uri)
-            ..headers['User-Agent'] = kVisionUserAgent
-            ..headers['Range'] = 'bytes=$pos-$chunkEnd';
-          try {
-            final candidate = await _client.send(upstream).timeout(const Duration(seconds: 20));
-            if (candidate.statusCode == HttpStatus.ok || candidate.statusCode == HttpStatus.partialContent) {
-              up = candidate;
-              break;
-            }
-            final status = candidate.statusCode;
-            unawaited(candidate.stream.drain<void>().catchError((_) {}));
-            if (status != HttpStatus.forbidden &&
-                status != HttpStatus.tooManyRequests &&
-                status < 500) {
-              break;
-            }
-          } catch (_) {
-            // Retry transient network errors below.
-          }
-          if (attempt < 2) {
-            await Future<void>.delayed(Duration(milliseconds: 180 * (attempt + 1)));
-          }
-        }
         var openEnded = false;
-        if (up == null) {
-          // Last resort when bounded ranges keep failing: ask for everything
-          // from the current offset to EOF. Some URLs accept this even when a
-          // specific bounded range is being rejected.
-          for (var attempt = 0; attempt < 2 && up == null; attempt++) {
+        // Try the current URL, then re-resolve a fresh URL if its bounded and
+        // open-ended requests both keep failing (googlevideo URLs can start
+        // rejecting later byte ranges with 403 after a while).
+        for (var cycle = 0; up == null && cycle < 3; cycle++) {
+          if (cycle > 0) {
+            final refresh = entry.refresh;
+            if (refresh == null) break;
+            try {
+              final fresh = await refresh();
+              if (fresh.url.isEmpty) break;
+              uri = Uri.parse(fresh.url);
+            } catch (_) {
+              break;
+            }
+          }
+
+          // googlevideo occasionally rejects a bounded range with a transient
+          // 403/429/5xx. Retry the same range (with a fresh request) rather than
+          // closing the player's stream after the first chunk.
+          for (var attempt = 0; attempt < 3 && up == null; attempt++) {
             final upstream = http.Request('GET', uri)
               ..headers['User-Agent'] = kVisionUserAgent
-              ..headers['Range'] = 'bytes=$pos-';
+              ..headers['Range'] = 'bytes=$pos-$chunkEnd';
             try {
               final candidate = await _client.send(upstream).timeout(const Duration(seconds: 20));
               if (candidate.statusCode == HttpStatus.ok || candidate.statusCode == HttpStatus.partialContent) {
                 up = candidate;
-                openEnded = true;
                 break;
               }
+              final status = candidate.statusCode;
               unawaited(candidate.stream.drain<void>().catchError((_) {}));
-            } catch (_) {}
-            if (attempt == 0) {
-              await Future<void>.delayed(const Duration(milliseconds: 300));
+              if (status != HttpStatus.forbidden &&
+                  status != HttpStatus.tooManyRequests &&
+                  status < 500) {
+                break;
+              }
+            } catch (_) {
+              // Retry transient network errors below.
+            }
+            if (attempt < 2) {
+              await Future<void>.delayed(Duration(milliseconds: 180 * (attempt + 1)));
+            }
+          }
+
+          if (up == null) {
+            // Last resort on this URL: ask for everything from the current
+            // offset to EOF.
+            for (var attempt = 0; attempt < 2 && up == null; attempt++) {
+              final upstream = http.Request('GET', uri)
+                ..headers['User-Agent'] = kVisionUserAgent
+                ..headers['Range'] = 'bytes=$pos-';
+              try {
+                final candidate = await _client.send(upstream).timeout(const Duration(seconds: 20));
+                if (candidate.statusCode == HttpStatus.ok || candidate.statusCode == HttpStatus.partialContent) {
+                  up = candidate;
+                  openEnded = true;
+                  break;
+                }
+                unawaited(candidate.stream.drain<void>().catchError((_) {}));
+              } catch (_) {}
+              if (attempt == 0) {
+                await Future<void>.delayed(const Duration(milliseconds: 240));
+              }
             }
           }
         }
@@ -306,6 +327,13 @@ class ChunkedMediaProxy {
     if (end == null) return null;
     return _ByteRange(start, end);
   }
+}
+
+class _ServedStream {
+  const _ServedStream(this.stream, this.refresh);
+
+  final ResolvedStream stream;
+  final Future<ResolvedStream> Function()? refresh;
 }
 
 class _ByteRange {

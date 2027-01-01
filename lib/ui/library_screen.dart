@@ -11,6 +11,8 @@ import 'playlist_import_dialog.dart';
 import 'theme.dart';
 import 'track_actions.dart';
 
+import 'widgets/desktop_player_bar.dart';
+import 'widgets/playlist_cover.dart';
 import 'widgets/states.dart';
 import 'widgets/track_tile.dart';
 
@@ -223,6 +225,7 @@ class LibraryScreen extends StatelessWidget {
                       HSLColor.fromAHSL(1, ((p.name.hashCode.abs() % 360) + 40) % 360, 0.5, 0.35).toColor(),
                     ]),
                     icon: Icons.queue_music_rounded,
+                    cover: PlaylistCover(name: p.name, tracks: p.tracks, size: 52, radius: 10),
                     title: p.name,
                     subtitle: '${p.tracks.length} şarkı',
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LocalPlaylistScreen(playlistId: p.id))),
@@ -295,10 +298,12 @@ class _LibraryTile extends StatelessWidget {
     required this.subtitle,
     required this.onTap,
     this.onMore,
+    this.cover,
   });
 
   final LinearGradient gradient;
   final IconData icon;
+  final Widget? cover;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -326,12 +331,15 @@ class _LibraryTile extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
             child: Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(desktop ? 10 : 12)),
-                  child: Icon(icon, color: Colors.white, size: 26),
-                ),
+                if (cover != null)
+                  SizedBox(width: 52, height: 52, child: cover)
+                else
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(desktop ? 10 : 12)),
+                    child: Icon(icon, color: Colors.white, size: 26),
+                  ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -394,6 +402,7 @@ class _SimpleTracksScreen extends StatelessWidget {
         title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: isAdwaitaDesktop ? 15.5 : 17)),
         actions: [...actions, const SizedBox(width: 4)],
       ),
+      bottomNavigationBar: isAdwaitaDesktop ? const DesktopPlayerBar() : null,
       body: tracks.isEmpty
           ? MessageView(icon: emptyIcon, title: emptyTitle, message: emptyMessage)
           : Center(
@@ -572,15 +581,6 @@ class LocalPlaylistScreen extends StatelessWidget {
 
     final tracks = playlist.tracks;
     final currentId = handler.current?.videoId;
-    final hue = (playlist.name.hashCode.abs() % 360).toDouble();
-    final gradient = LinearGradient(
-      colors: [
-        HSLColor.fromAHSL(1, hue, 0.5, 0.42).toColor(),
-        HSLColor.fromAHSL(1, (hue + 44) % 360, 0.55, 0.3).toColor(),
-      ],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
 
     return Scaffold(
       appBar: AppBar(
@@ -624,6 +624,7 @@ class LocalPlaylistScreen extends StatelessWidget {
           const SizedBox(width: 4),
         ],
       ),
+      bottomNavigationBar: isAdwaitaDesktop ? const DesktopPlayerBar() : null,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 940),
@@ -634,15 +635,17 @@ class LocalPlaylistScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                 child: Row(
                   children: [
-                    Container(
-                      width: 112,
-                      height: 112,
+                    DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: gradient,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(isAdwaitaDesktop ? 16 : 20),
                         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 24, offset: const Offset(0, 10))],
                       ),
-                      child: const Icon(Icons.queue_music_rounded, color: Colors.white, size: 52),
+                      child: PlaylistCover(
+                        name: playlist.name,
+                        tracks: tracks,
+                        size: 112,
+                        radius: isAdwaitaDesktop ? 16 : 20,
+                      ),
                     ),
                     const SizedBox(width: 18),
                     Expanded(

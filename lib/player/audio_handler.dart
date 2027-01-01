@@ -237,7 +237,7 @@ class AuraAudioHandler extends BaseAudioHandler with ChangeNotifier, SeekHandler
       if (stream.isLocal) {
         await _player.setFilePath(stream.url);
       } else {
-        final playable = await ChunkedMediaProxy.instance.serve(stream);
+        final playable = await ChunkedMediaProxy.instance.serve(stream, refresh: () => resolver.refresh(track));
         await _player.setUrl(playable.toString());
       }
       if (seq != _loadSeq || _disposed) return;

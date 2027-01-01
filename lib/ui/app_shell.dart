@@ -13,6 +13,7 @@ import 'theme.dart';
 import 'widgets/cover_art.dart';
 import 'widgets/desktop_player_bar.dart';
 import 'widgets/mini_player.dart';
+import 'widgets/playlist_cover.dart';
 
 /// Top-level navigation: bottom bar on phones, a Liner/Adwaita-style icon
 /// sidebar on desktop and a full-width now-playing bar.
@@ -161,6 +162,7 @@ class _DesktopSidebar extends StatelessWidget {
               end: Alignment.bottomRight,
             ),
             icon: Icons.queue_music_rounded,
+            cover: PlaylistCover(name: playlist.name, tracks: playlist.tracks, size: 42, radius: 11),
             onTap: () => open(LocalPlaylistScreen(playlistId: playlist.id)),
           );
         }),
@@ -299,11 +301,13 @@ class _SidebarShortcut extends StatelessWidget {
     required this.gradient,
     required this.icon,
     required this.onTap,
+    this.cover,
   });
 
   final String tooltip;
   final Gradient gradient;
   final IconData icon;
+  final Widget? cover;
   final VoidCallback onTap;
 
   @override
@@ -317,15 +321,16 @@ class _SidebarShortcut extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              gradient: gradient,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: Colors.white, size: 21),
-          ),
+          child: cover ??
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  gradient: gradient,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: Colors.white, size: 21),
+              ),
         ),
       ),
     );

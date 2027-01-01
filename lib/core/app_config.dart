@@ -6,7 +6,7 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appVersion = '0.1.2';
+  static const String appVersion = '0.1.3';
 
   /// Google Cloud OAuth client id (Desktop app type). Used for Google Drive
   /// sync and YouTube Music export.

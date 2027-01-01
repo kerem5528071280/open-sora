@@ -7,7 +7,9 @@ import '../data/downloads_controller.dart';
 import '../data/library_controller.dart';
 import '../player/audio_handler.dart';
 import 'track_actions.dart';
+import 'theme.dart';
 import 'widgets/cover_art.dart';
+import 'widgets/desktop_player_bar.dart';
 import 'widgets/media_carousel.dart';
 import 'widgets/states.dart';
 import 'widgets/track_tile.dart';
@@ -196,6 +198,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     }
 
     return Scaffold(
+      bottomNavigationBar: isAdwaitaDesktop ? const DesktopPlayerBar() : null,
       appBar: AppBar(
         title: Text(appBarTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
         actions: [

@@ -5,7 +5,9 @@ import '../core/models.dart';
 import '../core/music_api.dart';
 import '../player/audio_handler.dart';
 import 'track_actions.dart';
+import 'theme.dart';
 import 'widgets/cover_art.dart';
+import 'widgets/desktop_player_bar.dart';
 import 'widgets/media_carousel.dart';
 import 'widgets/states.dart';
 import 'widgets/track_tile.dart';
@@ -181,6 +183,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
     }
 
     return Scaffold(
+      bottomNavigationBar: isAdwaitaDesktop ? const DesktopPlayerBar() : null,
       appBar: AppBar(
         title: Text(
           artist?.name ?? widget.name ?? 'Sanatçı',
