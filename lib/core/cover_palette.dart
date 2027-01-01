@@ -52,7 +52,7 @@ class CoverPaletteColors {
 class CoverPalette {
   CoverPalette._();
 
-  static const String _userAgent = 'OpenSora/0.1.0 (Flutter; cover palette)';
+  static const String _userAgent = 'OpenSora/0.1.2 (Flutter; cover palette)';
   static final Map<String, CoverPaletteColors?> _cache = {};
   static final Map<String, Future<CoverPaletteColors?>> _inflight = {};
 

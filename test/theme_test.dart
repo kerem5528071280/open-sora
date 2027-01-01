@@ -10,9 +10,9 @@ void main() {
     expect(light.colorScheme.primary, kAdwaitaBlue);
     expect(light.scaffoldBackgroundColor, const Color(0xFFFAFAFA));
     expect(light.appBarTheme.backgroundColor, const Color(0xFFEBEBEB));
-    expect(dark.colorScheme.primary, kAdwaitaBlue);
-    expect(dark.scaffoldBackgroundColor, const Color(0xFF222226));
-    expect(dark.appBarTheme.backgroundColor, const Color(0xFF2D2D31));
     expect(light.filledButtonTheme.style?.shape?.resolve({}), RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)));
+    expect(dark.colorScheme.primary, kLinerMint);
+    expect(dark.scaffoldBackgroundColor, kLinerNight);
+    expect(dark.appBarTheme.backgroundColor, const Color(0xFF101915));
   });
 }

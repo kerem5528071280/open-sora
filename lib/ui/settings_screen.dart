@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_config.dart';
 import '../core/format.dart';
 import '../core/models.dart';
 import '../core/music_api.dart';
@@ -300,7 +301,7 @@ class SettingsScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('OpenSora', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: scheme.onSurface)),
-                                Text('Sürüm 0.1.0 • GPL-3.0 lisansı', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
+                                Text('Sürüm ${AppConfig.appVersion} • GPL-3.0 lisansı', style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant)),
                               ],
                             ),
                           ],

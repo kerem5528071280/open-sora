@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/drive_sync_controller.dart';
+import '../data/library_controller.dart';
 import '../player/audio_handler.dart';
+import 'drive_sync_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'theme.dart';
 import 'widgets/cover_art.dart';
+import 'widgets/desktop_player_bar.dart';
 import 'widgets/mini_player.dart';
 
-/// Top-level navigation: bottom bar on phones, navigation rail on desktop.
+/// Top-level navigation: bottom bar on phones, a Liner/Adwaita-style icon
+/// sidebar on desktop and a full-width now-playing bar.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
 
@@ -26,13 +31,6 @@ class _AppShellState extends State<AppShell> {
     NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'Ara'),
     NavigationDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music_rounded), label: 'Kitaplık'),
     NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: 'Ayarlar'),
-  ];
-
-  static const _railDestinations = <NavigationRailDestination>[
-    NavigationRailDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: Text('Ana sayfa')),
-    NavigationRailDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: Text('Ara')),
-    NavigationRailDestination(icon: Icon(Icons.library_music_outlined), selectedIcon: Icon(Icons.library_music_rounded), label: Text('Kitaplık')),
-    NavigationRailDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings_rounded), label: Text('Ayarlar')),
   ];
 
   static const _tabPages = <Widget>[
@@ -94,43 +92,241 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    final extended = width >= 1220;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: Row(
+      body: Column(
         children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: _select,
-            extended: extended,
-            minExtendedWidth: 216,
-            labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-            groupAlignment: -0.78,
-            leading: Padding(
-              padding: EdgeInsets.symmetric(vertical: 16, horizontal: extended ? 18 : 0),
-              child: extended
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        BrandGlyph(size: isAdwaitaDesktop ? 30 : 34),
-                        const SizedBox(width: 10),
-                        BrandWordmark(fontSize: isAdwaitaDesktop ? 20 : 21),
-                      ],
-                    )
-                  : BrandGlyph(size: isAdwaitaDesktop ? 34 : 38),
-            ),
-            destinations: _railDestinations,
-          ),
-          VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant.withValues(alpha: 0.75)),
           Expanded(
-            child: Column(
+            child: Row(
               children: [
+                _DesktopSidebar(index: _index, onSelect: _select),
+                VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant.withValues(alpha: 0.75)),
                 Expanded(child: _pages()),
-                _miniPlayerSlot(hasTrack, const _DesktopMiniPlayerBar()),
               ],
             ),
           ),
+          _miniPlayerSlot(hasTrack, const DesktopPlayerBar()),
         ],
+      ),
+    );
+  }
+}
+
+class _DesktopSidebar extends StatelessWidget {
+  const _DesktopSidebar({required this.index, required this.onSelect});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final library = context.watch<LibraryController>();
+    final drive = context.watch<DriveSyncController>();
+    final background = isAdwaitaDesktop
+        ? (dark ? const Color(0xFF080D0B) : const Color(0xFFEBEBEB))
+        : scheme.surfaceContainerLowest;
+
+    void open(Widget page) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    }
+
+    final shortcuts = <Widget>[
+      _SidebarShortcut(
+        tooltip: 'Beğenilen Şarkılar',
+        gradient: isAdwaitaDesktop && dark
+            ? const LinearGradient(colors: [Color(0xFF5C7CFA), Color(0xFF9B7BFF)])
+            : brandGradientFor(context),
+        icon: Icons.favorite_rounded,
+        onTap: () => open(const LikedTracksScreen()),
+      ),
+      _SidebarShortcut(
+        tooltip: 'Son çalınanlar',
+        gradient: const LinearGradient(colors: [Color(0xFF8A4B2D), Color(0xFFD08A4E)]),
+        icon: Icons.history_rounded,
+        onTap: () => open(const RecentTracksScreen()),
+      ),
+      for (final playlist in library.playlists.take(6))
+        Builder(builder: (context) {
+          final hue = (playlist.name.hashCode.abs() % 360).toDouble();
+          return _SidebarShortcut(
+            tooltip: playlist.name,
+            gradient: LinearGradient(
+              colors: [
+                HSLColor.fromAHSL(1, hue, 0.42, 0.42).toColor(),
+                HSLColor.fromAHSL(1, (hue + 42) % 360, 0.48, 0.28).toColor(),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            icon: Icons.queue_music_rounded,
+            onTap: () => open(LocalPlaylistScreen(playlistId: playlist.id)),
+          );
+        }),
+    ];
+
+    return Container(
+      width: 76,
+      color: background,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          children: [
+            const SizedBox(height: 12),
+            Tooltip(
+              message: 'OpenSora',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => onSelect(0),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: BrandGlyph(size: 38),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _SidebarNavButton(
+              tooltip: 'Ana sayfa',
+              icon: Icons.home_rounded,
+              selected: index == 0,
+              onTap: () => onSelect(0),
+            ),
+            _SidebarNavButton(
+              tooltip: 'Ara',
+              icon: Icons.search_rounded,
+              selected: index == 1,
+              onTap: () => onSelect(1),
+            ),
+            _SidebarNavButton(
+              tooltip: 'Kitaplık',
+              icon: Icons.library_music_rounded,
+              selected: index == 2,
+              onTap: () => onSelect(2),
+            ),
+            _SidebarNavButton(
+              tooltip: 'Ayarlar',
+              icon: Icons.settings_rounded,
+              selected: index == 3,
+              onTap: () => onSelect(3),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              child: Divider(color: scheme.outlineVariant.withValues(alpha: 0.85)),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  children: [
+                    for (final shortcut in shortcuts)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: shortcut,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12, top: 4),
+              child: _SidebarNavButton(
+                tooltip: drive.isConnected ? 'Google Drive bağlı' : 'Google Drive senkronu',
+                icon: drive.isConnected ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                selected: false,
+                highlighted: drive.isConnected,
+                onTap: () => open(const DriveSyncScreen()),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarNavButton extends StatelessWidget {
+  const _SidebarNavButton({
+    required this.tooltip,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final bool selected;
+  final bool highlighted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 300),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Material(
+          color: selected ? scheme.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            hoverColor: scheme.onSurface.withValues(alpha: 0.07),
+            child: SizedBox(
+              width: 46,
+              height: 46,
+              child: Icon(
+                icon,
+                size: 23,
+                color: selected
+                    ? scheme.onPrimary
+                    : (highlighted ? scheme.primary : scheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarShortcut extends StatelessWidget {
+  const _SidebarShortcut({
+    required this.tooltip,
+    required this.gradient,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final Gradient gradient;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 300),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(11),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              gradient: gradient,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: Colors.white, size: 21),
+          ),
+        ),
       ),
     );
   }
@@ -182,27 +378,6 @@ class _MiniPlayerReveal extends StatelessWidget {
       builder: (context, t, child) => Opacity(
         opacity: t,
         child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child),
-      ),
-    );
-  }
-}
-
-/// Keeps the mini player a comfortable width on wide desktop windows.
-class _DesktopMiniPlayerBar extends StatelessWidget {
-  const _DesktopMiniPlayerBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75))),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1280),
-          child: MiniPlayer(),
-        ),
       ),
     );
   }

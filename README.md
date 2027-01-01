@@ -22,7 +22,8 @@
 - **Duyarlı arayüz** — telefonda alt gezinme çubuğu, masaüstünde yan gezinme rayı.
 - **Akıcı animasyonlar** — yumuşak sayfa geçişleri, sekmeler arası kayma/solma, mini oynatıcının yukarı süzülerek açılması, albüm kapağının mini oynatıcıdan tam oynatıcıya Hero uçuşu, kartlarda hover/basma geri bildirimi ve parlama, çalan parçada hareketli ekolayzer, yumuşatılmış ilerleme çubuğu ve tema geçişi.
 - **Masaüstüne özel hareket (Linux & Windows)** — imlece tepki veren aurora/ışık noktası, 3B eğilen kartlar ve albüm kapağı, derinlikli sayfa/oynatıcı geçişleri ve düğmelerde hover yükselmesi; mobilde bu ek katman kapalıdır.
-- **GNOME Adwaita arayüzü (Linux & Windows)** — PC sürümü Adwaita açık/koyu paletini ve sistem temasını izler: mavi vurgu, düz başlık çubuğu ve kenar çubuğu, 8–12 px köşeli kart/düğmeler, Adwaita girdileri, anahtarlar, kaydırıcılar ve diyaloglar; Android önceki mor-pembe Material tasarımında kalır.
+- **Liner tarzı ana sayfa ve kişisel mixler** — "My Wave" kahraman alanı, üretken nokta-matris kapaklı **Günlük Mixler**, dinleme geçmişine/beğenilere göre otomatik oluşan mixler ve "Senin için seçilenler / Son dinlediklerin" rafları.
+- **Masaüstü arayüzü (Linux & Windows)** — ikon kenar çubuğu + kısayol kutucukları (beğenilenler, son çalınanlar, listeler), tam genişlikte alt oynatıcı çubuğu (kapak, kontroller, ilerleme, sıra, sözler, ses), koyu temada Liner esintili derin yeşil + nane vurgusu, açık temada GNOME Adwaita mavisi; Android önceki Material tasarımında kalır.
 
 ![OpenSora oynatıcı](docs/screenshot-player.png)
 
@@ -143,9 +144,9 @@ OpenSora hesap gerektirmez; reklam veya izleme gömmez (hesap ve senkron isteğe
 Etiketli sürümlerin (`v*`) derlenmiş paketleri GitHub Actions iş akışıyla üretilip Releases sayfasına eklenir:
 
 - **Android:** `opensora-android.apk` dosyasını telefona kopyalayıp "Bilinmeyen kaynaklara izin ver" ile kurun.
-- **Linux (Debian/Ubuntu):** `opensora_0.1.0_amd64.deb` paketini indirip `sudo apt install ./opensora_0.1.0_amd64.deb` ile kurun; uygulama menüsünde **OpenSora** olarak görünür, terminalden `opensora` ile de açılır. Gerekli sistem kütüphaneleri (`libgtk-3-0`, `libmpv2` vb.) paket bağımlılığı olarak otomatik kurulur.
-- **Linux (Fedora/RHEL/openSUSE):** `opensora-0.1.0-1.x86_64.rpm` paketini indirip `sudo dnf install ./opensora-0.1.0-1.x86_64.rpm` (openSUSE'de `sudo zypper install ./opensora-0.1.0-1.x86_64.rpm`) ile kurun. Gerekli sistem paketleri: `gtk3`, `libepoxy`, `libwayland-client`, `libwayland-egl`, `fontconfig`, `libblkid`, `xz-libs` ve `mpv-libs` (veya `libmpv2`).
-- **Linux (AppImage):** `opensora-0.1.0-x86_64.AppImage` dosyasını indirip `chmod +x opensora-0.1.0-x86_64.AppImage` ve `./opensora-0.1.0-x86_64.AppImage` ile çalıştırın; kurulum gerektirmez. Sistemde GTK3 ve `libmpv` (`mpv-libs` / `libmpv2`) kurulu olmalıdır. FUSE yoksa veya çalışmıyorsa AppImage otomatik olarak `extract-and-run` moduna geçer; istersen `APPIMAGE_EXTRACT_AND_RUN=1 ./opensora-0.1.0-x86_64.AppImage` ile de zorlayabilirsin. GitHub'dan indirilen dosyalar çalıştırma izni olmadan gelebilir; bir kez `chmod +x` gerekir.
+- **Linux (Debian/Ubuntu):** `opensora_0.1.2_amd64.deb` paketini indirip `sudo apt install ./opensora_0.1.2_amd64.deb` ile kurun; uygulama menüsünde **OpenSora** olarak görünür, terminalden `opensora` ile de açılır. Gerekli sistem kütüphaneleri (`libgtk-3-0`, `libmpv2` vb.) paket bağımlılığı olarak otomatik kurulur.
+- **Linux (Fedora/RHEL/openSUSE):** `opensora-0.1.2-1.x86_64.rpm` paketini indirip `sudo dnf install ./opensora-0.1.2-1.x86_64.rpm` (openSUSE'de `sudo zypper install ./opensora-0.1.2-1.x86_64.rpm`) ile kurun. Gerekli sistem paketleri: `gtk3`, `libepoxy`, `libwayland-client`, `libwayland-egl`, `fontconfig`, `libblkid`, `xz-libs` ve `mpv-libs` (veya `libmpv2`).
+- **Linux (AppImage):** `opensora-0.1.2-x86_64.AppImage` dosyasını indirip `chmod +x opensora-0.1.2-x86_64.AppImage` ve `./opensora-0.1.2-x86_64.AppImage` ile çalıştırın; kurulum gerektirmez. Sistemde GTK3 ve `libmpv` (`mpv-libs` / `libmpv2`) kurulu olmalıdır. FUSE yoksa veya çalışmıyorsa AppImage otomatik olarak `extract-and-run` moduna geçer; istersen `APPIMAGE_EXTRACT_AND_RUN=1 ./opensora-0.1.2-x86_64.AppImage` ile de zorlayabilirsin. GitHub'dan indirilen dosyalar çalıştırma izni olmadan gelebilir; bir kez `chmod +x` gerekir.
 - **Linux (taşınabilir):** `opensora-linux-x64.tar.gz` arşivini açıp `./opensora` çalıştırın; sistemde `libmpv` kurulu olmalıdır.
 - **Windows:** Arşivi açıp `opensora.exe` çalıştırın (Visual C++ çalışma zamanı gerekebilir).
 
