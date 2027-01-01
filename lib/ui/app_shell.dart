@@ -6,6 +6,7 @@ import 'home_screen.dart';
 import 'library_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
+import 'theme.dart';
 import 'widgets/cover_art.dart';
 import 'widgets/mini_player.dart';
 
@@ -102,21 +103,25 @@ class _AppShellState extends State<AppShell> {
             selectedIndex: _index,
             onDestinationSelected: _select,
             extended: extended,
-            minExtendedWidth: 208,
+            minExtendedWidth: 216,
             labelType: extended ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-            groupAlignment: -0.7,
+            groupAlignment: -0.78,
             leading: Padding(
-              padding: EdgeInsets.symmetric(vertical: 14, horizontal: extended ? 20 : 0),
+              padding: EdgeInsets.symmetric(vertical: 16, horizontal: extended ? 18 : 0),
               child: extended
-                  ? const Row(
+                  ? Row(
                       mainAxisSize: MainAxisSize.min,
-                      children: [BrandGlyph(size: 34), SizedBox(width: 10), BrandWordmark(fontSize: 21)],
+                      children: [
+                        BrandGlyph(size: isAdwaitaDesktop ? 30 : 34),
+                        const SizedBox(width: 10),
+                        BrandWordmark(fontSize: isAdwaitaDesktop ? 20 : 21),
+                      ],
                     )
-                  : const BrandGlyph(size: 38),
+                  : BrandGlyph(size: isAdwaitaDesktop ? 34 : 38),
             ),
             destinations: _railDestinations,
           ),
-          VerticalDivider(width: 1, thickness: 1, color: scheme.onSurface.withValues(alpha: 0.07)),
+          VerticalDivider(width: 1, thickness: 1, color: scheme.outlineVariant.withValues(alpha: 0.75)),
           Expanded(
             child: Column(
               children: [
@@ -191,7 +196,7 @@ class _DesktopMiniPlayerBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: scheme.onSurface.withValues(alpha: 0.07))),
+        border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75))),
       ),
       child: Center(
         child: ConstrainedBox(

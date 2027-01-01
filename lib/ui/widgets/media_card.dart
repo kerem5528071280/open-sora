@@ -159,12 +159,12 @@ class _MediaCardState extends State<MediaCard> {
                                   height: 34,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    gradient: kBrandGradient,
+                                    gradient: brandGradientFor(context),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.35),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
+                                        color: Colors.black.withValues(alpha: isAdwaitaDesktop ? 0.22 : 0.35),
+                                        blurRadius: isAdwaitaDesktop ? 6 : 10,
+                                        offset: Offset(0, isAdwaitaDesktop ? 2 : 3),
                                       ),
                                     ],
                                   ),

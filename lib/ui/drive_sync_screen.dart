@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/drive_sync_controller.dart';
+import 'theme.dart';
 import 'widgets/cover_art.dart';
 
 class DriveSyncScreen extends StatefulWidget {
@@ -51,11 +52,19 @@ class _DriveSyncScreenState extends State<DriveSyncScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_sync_rounded, size: 23),
-            SizedBox(width: 10),
-            Text('Google Drive senkronu', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, letterSpacing: -0.2)),
+            Icon(Icons.cloud_sync_rounded, size: isAdwaitaDesktop ? 20 : 23),
+            const SizedBox(width: 8),
+            Text(
+              'Google Drive senkronu',
+              style: TextStyle(
+                fontWeight: isAdwaitaDesktop ? FontWeight.w700 : FontWeight.w800,
+                fontSize: isAdwaitaDesktop ? 15.5 : 19,
+                letterSpacing: isAdwaitaDesktop ? 0 : -0.2,
+              ),
+            ),
           ],
         ),
       ),
@@ -82,12 +91,14 @@ class _DriveSyncScreenState extends State<DriveSyncScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [scheme.primary.withValues(alpha: 0.18), scheme.secondary.withValues(alpha: 0.10)],
+              colors: [scheme.primary.withValues(alpha: isAdwaitaDesktop ? 0.12 : 0.18), scheme.secondary.withValues(alpha: isAdwaitaDesktop ? 0.05 : 0.10)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
+            borderRadius: BorderRadius.circular(isAdwaitaDesktop ? 12 : 22),
+            border: Border.all(
+              color: isAdwaitaDesktop ? scheme.outlineVariant.withValues(alpha: 0.8) : scheme.primary.withValues(alpha: 0.18),
+            ),
           ),
           child: Row(
             children: [
@@ -175,8 +186,10 @@ class _DriveSyncScreenState extends State<DriveSyncScreen> {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: scheme.onSurface.withValues(alpha: 0.06)),
+            borderRadius: BorderRadius.circular(isAdwaitaDesktop ? 12 : 22),
+            border: Border.all(
+              color: isAdwaitaDesktop ? scheme.outlineVariant.withValues(alpha: 0.8) : scheme.onSurface.withValues(alpha: 0.06),
+            ),
           ),
           child: Row(
             children: [
@@ -184,10 +197,10 @@ class _DriveSyncScreenState extends State<DriveSyncScreen> {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1DB954).withValues(alpha: 0.14),
+                  color: scheme.tertiary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.cloud_done_rounded, color: Color(0xFF36C98F), size: 28),
+                child: Icon(Icons.cloud_done_rounded, color: scheme.tertiary, size: 28),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -276,8 +289,10 @@ class _InfoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.05)),
+        borderRadius: BorderRadius.circular(isAdwaitaDesktop ? 12 : 20),
+        border: Border.all(
+          color: isAdwaitaDesktop ? scheme.outlineVariant.withValues(alpha: 0.8) : scheme.onSurface.withValues(alpha: 0.05),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(color: Colors.transparent, child: Column(children: children)),

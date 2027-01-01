@@ -115,7 +115,7 @@ class BrandWordmark extends StatelessWidget {
       children: [
         Text('Open', style: style),
         ShaderMask(
-          shaderCallback: (bounds) => kBrandGradient.createShader(bounds),
+          shaderCallback: (bounds) => brandGradientFor(context).createShader(bounds),
           blendMode: BlendMode.srcIn,
           child: Text('Sora', style: style.copyWith(color: Colors.white)),
         ),
@@ -136,10 +136,14 @@ class BrandGlyph extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: kBrandGradient,
-        borderRadius: BorderRadius.circular(size * 0.3),
+        gradient: brandGradientFor(context),
+        borderRadius: BorderRadius.circular(isAdwaitaDesktop ? size * 0.24 : size * 0.3),
         boxShadow: [
-          BoxShadow(color: kAccentViolet.withValues(alpha: 0.35), blurRadius: size * 0.4, offset: Offset(0, size * 0.12)),
+          BoxShadow(
+            color: brandAccentFor(context).withValues(alpha: isAdwaitaDesktop ? 0.28 : 0.35),
+            blurRadius: size * (isAdwaitaDesktop ? 0.25 : 0.4),
+            offset: Offset(0, size * (isAdwaitaDesktop ? 0.08 : 0.12)),
+          ),
         ],
       ),
       child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: size * 0.62),

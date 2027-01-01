@@ -22,6 +22,7 @@
 - **Duyarlı arayüz** — telefonda alt gezinme çubuğu, masaüstünde yan gezinme rayı.
 - **Akıcı animasyonlar** — yumuşak sayfa geçişleri, sekmeler arası kayma/solma, mini oynatıcının yukarı süzülerek açılması, albüm kapağının mini oynatıcıdan tam oynatıcıya Hero uçuşu, kartlarda hover/basma geri bildirimi ve parlama, çalan parçada hareketli ekolayzer, yumuşatılmış ilerleme çubuğu ve tema geçişi.
 - **Masaüstüne özel hareket (Linux & Windows)** — imlece tepki veren aurora/ışık noktası, 3B eğilen kartlar ve albüm kapağı, derinlikli sayfa/oynatıcı geçişleri ve düğmelerde hover yükselmesi; mobilde bu ek katman kapalıdır.
+- **GNOME Adwaita arayüzü (Linux & Windows)** — PC sürümü Adwaita açık/koyu paletini ve sistem temasını izler: mavi vurgu, düz başlık çubuğu ve kenar çubuğu, 8–12 px köşeli kart/düğmeler, Adwaita girdileri, anahtarlar, kaydırıcılar ve diyaloglar; Android önceki mor-pembe Material tasarımında kalır.
 
 ![OpenSora oynatıcı](docs/screenshot-player.png)
 

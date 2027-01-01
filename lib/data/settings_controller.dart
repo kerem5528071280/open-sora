@@ -12,7 +12,14 @@ class SettingsController extends ChangeNotifier {
     _gl = _prefs.getString('gl') ?? 'TR';
     _autoplayRadio = _prefs.getBool('autoplayRadio') ?? true;
     _useYtDlp = _prefs.getBool('useYtDlp') ?? true;
-    _themeMode = ThemeMode.values.firstWhere((m) => m.name == _prefs.getString('themeMode'), orElse: () => ThemeMode.dark);
+    // GNOME desktop builds follow the system Adwaita light/dark preference by
+    // default; mobile keeps the dark-first look.
+    final defaultTheme =
+        (Platform.isLinux || Platform.isWindows) ? ThemeMode.system : ThemeMode.dark;
+    _themeMode = ThemeMode.values.firstWhere(
+      (m) => m.name == _prefs.getString('themeMode'),
+      orElse: () => defaultTheme,
+    );
     _lyricsOffsetMs = (_prefs.getInt('lyricsOffsetMs') ?? 0).clamp(-10000, 10000);
     _visualEffects = _prefs.getBool('visualEffects') ?? true;
   }

@@ -1,4 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+
+/// GNOME desktop (Linux/Windows) builds use the Adwaita design language and
+/// follow the system light/dark preference by default.
+bool get isAdwaitaDesktop => Platform.isLinux || Platform.isWindows;
+
+const Color kAdwaitaBlue = Color(0xFF3584E4);
+const Color kAdwaitaBlueHover = Color(0xFF62A0EA);
+const Color kAdwaitaLightLink = Color(0xFF1C71D8);
+const Color kAdwaitaDarkLink = Color(0xFF78AEED);
+
+const LinearGradient kAdwaitaBrandGradient = LinearGradient(
+  colors: [Color(0xFF3584E4), Color(0xFF62A0EA)],
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+);
 
 const Color kAccentViolet = Color(0xFF8B7CFF);
 const Color kAccentPink = Color(0xFFFF6BB5);
@@ -16,6 +33,12 @@ const LinearGradient kBrandGradientHorizontal = LinearGradient(
   begin: Alignment.centerLeft,
   end: Alignment.centerRight,
 );
+
+LinearGradient brandGradientFor(BuildContext context) =>
+    isAdwaitaDesktop ? kAdwaitaBrandGradient : kBrandGradient;
+
+Color brandAccentFor(BuildContext context) =>
+    isAdwaitaDesktop ? kAdwaitaBlue : kAccentViolet;
 
 /// Background palettes for the full-screen player, chosen deterministically
 /// from the track id so every song has its own mood.
@@ -38,6 +61,7 @@ LinearGradient playerGradient(String seedId) {
 }
 
 ThemeData buildAppTheme(Brightness brightness) {
+  if (isAdwaitaDesktop) return _buildAdwaitaTheme(brightness);
   final isDark = brightness == Brightness.dark;
   final base = ColorScheme.fromSeed(
     seedColor: const Color(0xFF7C6BFF),
@@ -220,6 +244,377 @@ ThemeData buildAppTheme(Brightness brightness) {
     listTileTheme: ListTileThemeData(
       iconColor: scheme.onSurfaceVariant,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  );
+}
+
+ThemeData _buildAdwaitaTheme(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final scheme = ColorScheme.fromSeed(seedColor: kAdwaitaBlue, brightness: brightness).copyWith(
+    primary: kAdwaitaBlue,
+    onPrimary: Colors.white,
+    primaryContainer: dark ? const Color(0xFF1B3D63) : const Color(0xFFD6E6FA),
+    onPrimaryContainer: dark ? const Color(0xFFCFE5FF) : const Color(0xFF0B356B),
+    secondary: kAdwaitaBlue,
+    onSecondary: Colors.white,
+    secondaryContainer: dark ? const Color(0xFF1B3D63) : const Color(0xFFD6E6FA),
+    onSecondaryContainer: dark ? const Color(0xFFCFE5FF) : const Color(0xFF0B356B),
+    tertiary: dark ? const Color(0xFF8FF0A4) : const Color(0xFF26A269),
+    onTertiary: dark ? const Color(0xFF00391B) : Colors.white,
+    tertiaryContainer: dark ? const Color(0xFF1B4A2F) : const Color(0xFFD8F0E4),
+    onTertiaryContainer: dark ? const Color(0xFFB8F5C8) : const Color(0xFF0B3B29),
+    error: dark ? const Color(0xFFFF7B72) : const Color(0xFFE01B24),
+    onError: dark ? const Color(0xFF4A0B0B) : Colors.white,
+    errorContainer: dark ? const Color(0xFF5C1A1C) : const Color(0xFFFADBDC),
+    onErrorContainer: dark ? const Color(0xFFFFDADA) : const Color(0xFF5C1A1C),
+    surface: dark ? const Color(0xFF222226) : const Color(0xFFFAFAFA),
+    onSurface: dark ? Colors.white : const Color(0xFF1D1D1D),
+    onSurfaceVariant: dark ? const Color(0xFFC0BFBC) : const Color(0xFF5E5C64),
+    surfaceContainerLowest: dark ? const Color(0xFF1A1A1E) : const Color(0xFFFFFFFF),
+    surfaceContainerLow: dark ? const Color(0xFF2D2D31) : const Color(0xFFFFFFFF),
+    surfaceContainer: dark ? const Color(0xFF2D2D31) : const Color(0xFFF2F2F2),
+    surfaceContainerHigh: dark ? const Color(0xFF36363A) : const Color(0xFFEBEBEB),
+    surfaceContainerHighest: dark ? const Color(0xFF414145) : const Color(0xFFE0E0E0),
+    outline: dark ? const Color(0xFF9A9996) : const Color(0xFF8C8C8C),
+    outlineVariant: dark ? const Color(0xFF3D3D42) : const Color(0xFFD6D6D6),
+    surfaceTint: Colors.transparent,
+  );
+
+  final headerBg = dark ? const Color(0xFF2D2D31) : const Color(0xFFEBEBEB);
+  final sidebarBg = dark ? const Color(0xFF1E1E22) : const Color(0xFFEBEBEB);
+  final dialogBg = dark ? const Color(0xFF36363A) : const Color(0xFFFFFFFF);
+  final inputBg = dark ? const Color(0xFF1D1D20) : const Color(0xFFFFFFFF);
+  final accentText = dark ? kAdwaitaDarkLink : kAdwaitaLightLink;
+  final borderColor = scheme.outlineVariant.withValues(alpha: dark ? 0.8 : 0.9);
+  final hoverColor = scheme.onSurface.withValues(alpha: dark ? 0.08 : 0.055);
+  final fontFamily = 'Adwaita Sans';
+  const fontFallback = <String>['Cantarell', 'Inter', 'Ubuntu', 'Segoe UI', 'sans-serif'];
+
+  final baseText = ThemeData(brightness: brightness).textTheme.apply(
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFallback,
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
+      );
+
+  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
+  final controlText = TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 13.5, fontWeight: FontWeight.w600);
+
+  return ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    canvasColor: scheme.surface,
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFallback,
+    visualDensity: VisualDensity.standard,
+    splashFactory: NoSplash.splashFactory,
+    hoverColor: hoverColor,
+    highlightColor: scheme.primary.withValues(alpha: 0.10),
+    textTheme: baseText,
+    primaryTextTheme: baseText.apply(bodyColor: Colors.white, displayColor: Colors.white),
+    iconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 22),
+    appBarTheme: AppBarTheme(
+      backgroundColor: headerBg,
+      foregroundColor: scheme.onSurface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
+      centerTitle: true,
+      toolbarHeight: 52,
+      iconTheme: IconThemeData(color: scheme.onSurface, size: 22),
+      actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 22),
+      titleTextStyle: TextStyle(
+        fontFamily: fontFamily,
+        fontFamilyFallback: fontFallback,
+        fontSize: 15.5,
+        fontWeight: FontWeight.w700,
+        color: scheme.onSurface,
+      ),
+      shape: Border(bottom: BorderSide(color: borderColor, width: 1)),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: sidebarBg,
+      indicatorColor: kAdwaitaBlue.withValues(alpha: dark ? 0.28 : 0.16),
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      selectedIconTheme: IconThemeData(color: accentText, size: 22),
+      unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 22),
+      selectedLabelTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: accentText, fontWeight: FontWeight.w600, fontSize: 13),
+      unselectedLabelTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500, fontSize: 13),
+      minWidth: 72,
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: sidebarBg,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: kAdwaitaBlue.withValues(alpha: dark ? 0.28 : 0.16),
+      height: 64,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontFamily: fontFamily,
+          fontFamilyFallback: fontFallback,
+          fontSize: 11.5,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w600 : FontWeight.w500,
+          color: states.contains(WidgetState.selected) ? accentText : scheme.onSurfaceVariant,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 22,
+          color: states.contains(WidgetState.selected) ? accentText : scheme.onSurfaceVariant,
+        ),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: inputBg,
+      hintStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: scheme.onSurfaceVariant.withValues(alpha: 0.75), fontWeight: FontWeight.w400),
+      labelStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: scheme.onSurfaceVariant),
+      floatingLabelStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: accentText),
+      prefixIconColor: scheme.onSurfaceVariant,
+      suffixIconColor: scheme.onSurfaceVariant,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+      disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor.withValues(alpha: 0.5))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: kAdwaitaBlue, width: 2)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: scheme.error)),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: scheme.error, width: 2)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? kAdwaitaBlue.withValues(alpha: 0.45) : kAdwaitaBlue,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? Colors.white.withValues(alpha: 0.7) : Colors.white,
+        ),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed) ? Colors.black.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.12),
+        ),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        shape: WidgetStatePropertyAll(buttonShape),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 9)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: WidgetStatePropertyAll(controlText),
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: const WidgetStatePropertyAll(kAdwaitaBlue),
+        foregroundColor: const WidgetStatePropertyAll(Colors.white),
+        overlayColor: WidgetStatePropertyAll(Colors.white.withValues(alpha: 0.12)),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        shape: WidgetStatePropertyAll(buttonShape),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 9)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: WidgetStatePropertyAll(controlText),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.pressed)) return scheme.primary.withValues(alpha: 0.14);
+          if (states.contains(WidgetState.hovered)) return scheme.onSurface.withValues(alpha: 0.07);
+          return scheme.onSurface.withValues(alpha: dark ? 0.05 : 0.035);
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? scheme.onSurface.withValues(alpha: 0.45) : scheme.onSurface,
+        ),
+        overlayColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.08)),
+        side: WidgetStatePropertyAll(BorderSide(color: borderColor)),
+        shape: WidgetStatePropertyAll(buttonShape),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 9)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: WidgetStatePropertyAll(controlText),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? scheme.onSurface.withValues(alpha: 0.4) : accentText,
+        ),
+        overlayColor: WidgetStatePropertyAll(kAdwaitaBlue.withValues(alpha: 0.10)),
+        shape: WidgetStatePropertyAll(buttonShape),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: WidgetStatePropertyAll(controlText),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled) ? scheme.onSurface.withValues(alpha: 0.35) : scheme.onSurface,
+        ),
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.hovered) ? hoverColor : kAdwaitaBlue.withValues(alpha: 0.12),
+        ),
+        shape: WidgetStatePropertyAll(buttonShape),
+        minimumSize: const WidgetStatePropertyAll(Size(34, 34)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? kAdwaitaBlue.withValues(alpha: dark ? 0.30 : 0.15) : Colors.transparent,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? accentText : scheme.onSurface,
+        ),
+        overlayColor: WidgetStatePropertyAll(kAdwaitaBlue.withValues(alpha: 0.10)),
+        side: WidgetStatePropertyAll(BorderSide(color: borderColor)),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+        elevation: const WidgetStatePropertyAll(0),
+        textStyle: WidgetStatePropertyAll(controlText),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled) ? scheme.onSurface.withValues(alpha: 0.5) : Colors.white,
+      ),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return scheme.onSurface.withValues(alpha: 0.08);
+        if (states.contains(WidgetState.selected)) return kAdwaitaBlue;
+        return dark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.12);
+      }),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? kAdwaitaBlue : Colors.transparent),
+      checkColor: const WidgetStatePropertyAll(Colors.white),
+      side: BorderSide(color: scheme.outline, width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    ),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? kAdwaitaBlue : scheme.outline),
+      overlayColor: WidgetStatePropertyAll(kAdwaitaBlue.withValues(alpha: 0.10)),
+    ),
+    sliderTheme: SliderThemeData(
+      trackHeight: 4,
+      activeTrackColor: kAdwaitaBlue,
+      inactiveTrackColor: dark ? Colors.white.withValues(alpha: 0.18) : Colors.black.withValues(alpha: 0.12),
+      disabledActiveTrackColor: kAdwaitaBlue.withValues(alpha: 0.3),
+      thumbColor: kAdwaitaBlue,
+      disabledThumbColor: kAdwaitaBlue.withValues(alpha: 0.4),
+      overlayColor: kAdwaitaBlue.withValues(alpha: 0.14),
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7, disabledThumbRadius: 5),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+      trackShape: const RoundedRectSliderTrackShape(),
+      padding: const EdgeInsets.symmetric(horizontal: 0),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: scheme.surfaceContainerHigh,
+      selectedColor: kAdwaitaBlue.withValues(alpha: dark ? 0.30 : 0.15),
+      disabledColor: scheme.onSurface.withValues(alpha: 0.05),
+      side: BorderSide(color: borderColor),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      labelStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 13, fontWeight: FontWeight.w500, color: scheme.onSurface),
+      secondaryLabelStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 13, fontWeight: FontWeight.w600, color: accentText),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      showCheckmark: false,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: dialogBg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: borderColor)),
+      titleTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 15.5, fontWeight: FontWeight.w700, color: scheme.onSurface),
+      contentTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 13.5, height: 1.4, color: scheme.onSurfaceVariant),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: dialogBg,
+      modalBackgroundColor: dialogBg,
+      surfaceTintColor: Colors.transparent,
+      modalBarrierColor: Colors.black.withValues(alpha: 0.35),
+      elevation: 0,
+      modalElevation: 0,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(12))),
+      clipBehavior: Clip.antiAlias,
+      showDragHandle: false,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? const Color(0xFF36363A) : const Color(0xFF2D2D31),
+      contentTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w500),
+      actionTextColor: kAdwaitaDarkLink,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: Colors.white.withValues(alpha: 0.10))),
+      elevation: 4,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      width: 440,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: dialogBg,
+      surfaceTintColor: Colors.transparent,
+      elevation: 4,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: borderColor)),
+      textStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: scheme.onSurface, fontSize: 13.5),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(dialogBg),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(4),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: BorderSide(color: borderColor))),
+        side: WidgetStatePropertyAll(BorderSide(color: borderColor)),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF1A1A1E) : const Color(0xFF2D2D31),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+      textStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, color: Colors.white, fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      waitDuration: const Duration(milliseconds: 350),
+    ),
+    dividerTheme: DividerThemeData(color: borderColor, thickness: 1, space: 1),
+    listTileTheme: ListTileThemeData(
+      iconColor: scheme.onSurfaceVariant,
+      textColor: scheme.onSurface,
+      selectedColor: accentText,
+      selectedTileColor: kAdwaitaBlue.withValues(alpha: 0.12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      titleTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 14, fontWeight: FontWeight.w500, color: scheme.onSurface),
+      subtitleTextStyle: TextStyle(fontFamily: fontFamily, fontFamilyFallback: fontFallback, fontSize: 12.5, height: 1.3, color: scheme.onSurfaceVariant),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: kAdwaitaBlue,
+      linearTrackColor: scheme.outlineVariant.withValues(alpha: dark ? 0.55 : 0.8),
+      circularTrackColor: scheme.outlineVariant.withValues(alpha: 0.5),
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: kAdwaitaBlue,
+      selectionColor: kAdwaitaBlue.withValues(alpha: 0.28),
+      selectionHandleColor: kAdwaitaBlue,
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thickness: const WidgetStatePropertyAll(6),
+      radius: const Radius.circular(3),
+      crossAxisMargin: 2,
+      mainAxisMargin: 2,
+      thumbColor: WidgetStatePropertyAll(scheme.onSurface.withValues(alpha: 0.25)),
+      interactive: false,
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: _SoftPageTransitionsBuilder(),
+        TargetPlatform.iOS: _SoftPageTransitionsBuilder(),
+        TargetPlatform.linux: _DesktopPageTransitionsBuilder(),
+        TargetPlatform.windows: _DesktopPageTransitionsBuilder(),
+        TargetPlatform.macOS: _SoftPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: _SoftPageTransitionsBuilder(),
+      },
     ),
   );
 }

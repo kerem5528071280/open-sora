@@ -10,6 +10,7 @@ import '../data/drive_sync_controller.dart';
 import '../data/library_controller.dart';
 import '../data/settings_controller.dart';
 import 'drive_sync_screen.dart';
+import 'theme.dart';
 import 'track_actions.dart';
 import 'widgets/cover_art.dart';
 
@@ -27,11 +28,19 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
-        title: const Row(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.settings_rounded, size: 24),
-            SizedBox(width: 10),
-            Text('Ayarlar', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21, letterSpacing: -0.3)),
+            Icon(Icons.settings_rounded, size: isAdwaitaDesktop ? 20 : 24),
+            const SizedBox(width: 8),
+            Text(
+              'Ayarlar',
+              style: TextStyle(
+                fontWeight: isAdwaitaDesktop ? FontWeight.w700 : FontWeight.w800,
+                fontSize: isAdwaitaDesktop ? 15.5 : 21,
+                letterSpacing: isAdwaitaDesktop ? 0 : -0.3,
+              ),
+            ),
           ],
         ),
       ),
@@ -335,23 +344,28 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final desktop = isAdwaitaDesktop;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: EdgeInsets.only(bottom: desktop ? 18 : 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            padding: EdgeInsets.fromLTRB(desktop ? 6 : 10, desktop ? 10 : 8, 10, desktop ? 6 : 8),
             child: Text(
-              title.toUpperCase(),
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.9, color: scheme.primary),
+              desktop ? title : title.toUpperCase(),
+              style: desktop
+                  ? TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: scheme.onSurface)
+                  : TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.9, color: scheme.primary),
             ),
           ),
           Container(
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: scheme.onSurface.withValues(alpha: 0.05)),
+              borderRadius: BorderRadius.circular(desktop ? 12 : 20),
+              border: Border.all(
+                color: desktop ? scheme.outlineVariant.withValues(alpha: 0.8) : scheme.onSurface.withValues(alpha: 0.05),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: Material(

@@ -8,6 +8,7 @@ import '../data/library_controller.dart';
 import '../player/audio_handler.dart';
 import 'playlist_export_dialog.dart';
 import 'playlist_import_dialog.dart';
+import 'theme.dart';
 import 'track_actions.dart';
 
 import 'widgets/states.dart';
@@ -99,11 +100,19 @@ class LibraryScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
-        title: const Row(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.library_music_rounded, size: 24),
-            SizedBox(width: 10),
-            Text('Kitaplığın', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 21, letterSpacing: -0.3)),
+            Icon(Icons.library_music_rounded, size: isAdwaitaDesktop ? 20 : 24),
+            const SizedBox(width: 8),
+            Text(
+              'Kitaplığın',
+              style: TextStyle(
+                fontWeight: isAdwaitaDesktop ? FontWeight.w700 : FontWeight.w800,
+                fontSize: isAdwaitaDesktop ? 15.5 : 21,
+                letterSpacing: isAdwaitaDesktop ? 0 : -0.3,
+              ),
+            ),
           ],
         ),
         actions: [
@@ -122,7 +131,9 @@ class LibraryScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
             children: [
               _LibraryTile(
-                gradient: const LinearGradient(colors: [Color(0xFF7C6BFF), Color(0xFFE86BB5)]),
+                gradient: isAdwaitaDesktop
+                    ? kAdwaitaBrandGradient
+                    : const LinearGradient(colors: [Color(0xFF7C6BFF), Color(0xFFE86BB5)]),
                 icon: Icons.favorite_rounded,
                 title: 'Beğenilen Şarkılar',
                 subtitle: '${library.liked.length} şarkı',
@@ -296,14 +307,21 @@ class _LibraryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final desktop = isAdwaitaDesktop;
+    final radius = desktop ? 12.0 : 16.0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
       child: Material(
         color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: desktop ? BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.75)) : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(radius),
+          hoverColor: scheme.primary.withValues(alpha: 0.06),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
             child: Row(
@@ -311,7 +329,7 @@ class _LibraryTile extends StatelessWidget {
                 Container(
                   width: 52,
                   height: 52,
-                  decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(desktop ? 10 : 12)),
                   child: Icon(icon, color: Colors.white, size: 26),
                 ),
                 const SizedBox(width: 14),
@@ -373,7 +391,7 @@ class _SimpleTracksScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: isAdwaitaDesktop ? 15.5 : 17)),
         actions: [...actions, const SizedBox(width: 4)],
       ),
       body: tracks.isEmpty
@@ -566,7 +584,12 @@ class LocalPlaylistScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+        title: Text(
+          playlist.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: isAdwaitaDesktop ? 15.5 : 17),
+        ),
         actions: [
           IconButton(
             tooltip: 'Spotify / YouTube Music\'e aktar',

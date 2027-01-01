@@ -103,9 +103,15 @@ class _PlaylistExportDialogState extends State<_PlaylistExportDialog> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                gradient: kBrandGradient,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [BoxShadow(color: kAccentViolet.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5))],
+                gradient: brandGradientFor(context),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: brandAccentFor(context).withValues(alpha: isAdwaitaDesktop ? 0.22 : 0.35),
+                    blurRadius: isAdwaitaDesktop ? 8 : 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: const Icon(Icons.ios_share_rounded, color: Colors.white, size: 20),
             ),
