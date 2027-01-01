@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../data/downloads_controller.dart';
 import '../data/library_controller.dart';
 import '../player/audio_handler.dart';
+import 'playlist_export_dialog.dart';
 import 'playlist_import_dialog.dart';
 import 'track_actions.dart';
 
@@ -231,6 +232,11 @@ class LibraryScreen extends StatelessWidget {
           children: [
             const SheetHandle(),
             MenuTile(
+              icon: Icons.ios_share_rounded,
+              title: 'Dışa aktar (Spotify / YouTube Music)',
+              onTap: () => Navigator.of(sheetContext).pop('export'),
+            ),
+            MenuTile(
               icon: Icons.edit_rounded,
               title: 'Adını değiştir',
               onTap: () => Navigator.of(sheetContext).pop('rename'),
@@ -245,7 +251,9 @@ class LibraryScreen extends StatelessWidget {
         ),
       ),
     );
-    if (action == 'rename') {
+    if (action == 'export') {
+      await showPlaylistExportDialog(context, p);
+    } else if (action == 'rename') {
       final name = await showPlaylistNameDialog(context, title: 'Adını değiştir', initialName: p.name, confirmLabel: 'Kaydet');
       if (name != null) library.renamePlaylist(p.id, name);
     } else if (action == 'delete') {
@@ -554,6 +562,11 @@ class LocalPlaylistScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
         actions: [
+          IconButton(
+            tooltip: 'Spotify / YouTube Music\'e aktar',
+            onPressed: tracks.isEmpty ? null : () => showPlaylistExportDialog(context, playlist),
+            icon: const Icon(Icons.ios_share_rounded),
+          ),
           IconButton(
             tooltip: 'Adını değiştir',
             onPressed: () async {

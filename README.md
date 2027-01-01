@@ -14,6 +14,8 @@
 - **Canlı şarkı sözleri** — karaoke tarzı kelime/hece kelime akan sözler, otomatik yükseltilen kaynaklar, söz kayması ayarı, enstrümantal ara göstergesi ve tam ekran söz ekranı.
 - **Otomatik radyo** — sıradaki parçalar azalınca benzer şarkılarla sıra kendiliğinden devam eder.
 - **Çalma listesi içe aktarma** — Spotify ve YouTube Music bağlantılarını yapıştırarak Kitaplığa yerel çalma listesi olarak ekleme; Spotify parçaları başlık/sanatçı/süreye göre YouTube Music kataloğunda otomatik eşleştirilir.
+- **Hesap ve cihaz senkronu** — isteğe bağlı OpenSora hesabı; telefonda oturum açıp bilgisayarda QR/kod ile eşleştirme, beğeniler/çalma listeleri/son çalınanların cihazlar arasında eşitlenmesi (kendi sunucunla barındırılabilir).
+- **Dışa aktarma** — yerel çalma listelerini resmi OAuth ile Spotify veya YouTube Music'te özel bir listeye aktarma; eşleşmeyen/eklenemeyen şarkıların raporu.
 - **Kitaplık** — beğenilenler, yerel çalma listeleri (oluşturma, ad değiştirme, silme, şarkı ekleme/çıkarma), son çalınanlar, arama geçmişi.
 - **Çevrimdışı indirme** — parçaları cihaza indir, internet olmadan çal; indirme ilerlemesi ve boyut takibi.
 - **Kişiselleştirme** — açık/koyu/sistem teması, arayüz ve içerik dili (TR/EN ve daha fazlası), bölge, ses kalitesi seçimi.
@@ -64,6 +66,60 @@ Desteklenen bağlantılar:
 
 İçe aktarılan liste, diğer yerel listeler gibi Kitaplık'ta saklanır (JSON), oynatılabilir, sıraya alınabilir ve çevrimdışı indirilebilir. Spotify veya Google hesabı/çerezi kullanılmaz; yalnızca herkese açık liste sayfası ve InnerTube aramaları kullanılır.
 
+## Hesap, senkron ve dışa aktarma
+
+### Telefon ↔ PC senkronu
+
+Hesap tamamen isteğe bağlıdır; giriş yapmadan da tüm yerel özellikler çalışır.
+
+1. Telefonda **Ayarlar → Hesap ve senkron** bölümünden e-posta ve şifreyle hesap oluştur.
+2. Bilgisayarda aynı bölümü açıp **QR / kod ile bu bilgisayarı bağla** düğmesine bas; ekranda 6 haneli kod ve QR görünür.
+3. Telefonunda **Hesap ve senkron → Bilgisayarı bağla** bölümüne bu 6 haneli kodu gir.
+4. Bilgisayar otomatik olarak hesaba bağlanır ve senkron başlar.
+
+Senkronlanan veriler: beğenilen şarkılar, yerel çalma listeleri (sıralarıyla) ve son çalınanlar. İndirilen ses dosyaları, arama geçmişi ve cihaz oturumları taşınmaz. Her öğe kendi zaman damgasıyla birleştirilir (son değiştiren kazanır); silmeler tombstone olarak saklanır, böylece eski bir cihaz silinenleri geri getirmez. Sunucu yalnızca meta veri tutar; ses yüklenmez. Oturum belirteçleri uygulama özel dizininde (Linux'ta `chmod 600`) saklanır; **Ayarlar → Hesap ve senkron → Bağlı cihazlar** üzerinden diğer oturumlar kaldırılabilir.
+
+Kendi senkron sunucun repoda (`server/`) hazır (Node.js 22.5+, ek bağımlılık yok):
+
+```bash
+PORT=8787 HOST=0.0.0.0 DATA_FILE=./server/data/opensora.sqlite node server/server.mjs
+```
+
+Üretimde HTTPS sonlandıran bir reverse proxy arkasında çalıştırın ve uygulamayı sunucu adresiyle derleyin:
+
+```bash
+flutter build apk --release --dart-define=OPENSORA_API_URL=https://sync.example.com
+flutter build linux --release --dart-define=OPENSORA_API_URL=https://sync.example.com
+flutter build windows --release --dart-define=OPENSORA_API_URL=https://sync.example.com
+```
+
+Geliştirme sırasında Android emülatöründe host makinedeki sunucuya `http://10.0.2.2:8787` adresiyle bağlanabilirsin.
+
+### Spotify / YouTube Music'e aktarma
+
+Kitaplıktaki bir çalma listesinde **paylaş** simgesine veya ⋮ menüsündeki **Dışa aktar** seçeneğine bas. Aktarım resmi OAuth (PKCE) ile sistem tarayıcısında açılır; şifre OpenSora'ya girilmez.
+
+**Spotify**
+- [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)'da uygulama oluştur ve **Redirect URI** olarak `http://127.0.0.1:43821/callback` ekle.
+- Derleme sırasında `--dart-define=SPOTIFY_CLIENT_ID=<client-id>` ver (client secret gerekmez).
+- Uygulama Development Mode'daysa yalnızca izin verdiğin Spotify hesapları bağlanabilir; kullanıcı listesini ekle veya kota artırımı iste.
+- Listeler özel oluşturulur; eşleştirme başlık/sanatçı/süre benzerliğiyle yapılır, eşleşmeyenler raporlanır. Farklı port için `--dart-define=SPOTIFY_REDIRECT_PORT=...` kullanıp Redirect URI'yi de güncelle.
+
+**YouTube Music**
+- [Google Cloud Console](https://console.cloud.google.com/)'da **YouTube Data API v3**'ü etkinleştir ve **Desktop app** türünde bir OAuth client oluştur.
+- **Authorized redirect URI** olarak `http://127.0.0.1:43822/callback` ekle.
+- Derleme sırasında `--dart-define=GOOGLE_CLIENT_ID=<client-id>` (ve istemci için verildiyse `--dart-define=GOOGLE_CLIENT_SECRET=<secret>`) ver.
+- OpenSora parçaları zaten YouTube video kimliği taşıdığı için doğrudan eklenir; liste özel (private) oluşturulur. Google API günlük kotası (varsayılan 10.000 birim; liste oluşturma 50, şarkı ekleme 50 birim) sınırına takılırsa işlem kalan şarkılarla raporlanır; geniş kullanım için Google'dan kota artırımı gerekir.
+
+GitHub Actions ile derlerken bu değerleri depo **Settings → Secrets and variables → Actions** altında tanımlayabilirsin:
+
+| Ad | Tür | Açıklama |
+| --- | --- | --- |
+| `OPENSORA_API_URL` | Variable | Senkron sunucusu adresi |
+| `SPOTIFY_CLIENT_ID` | Variable | Spotify uygulama client id |
+| `GOOGLE_CLIENT_ID` | Variable | Google OAuth client id |
+| `GOOGLE_CLIENT_SECRET` | Secret | Google istemciye özel anahtar (varsa) |
+
 ## Platformlar
 
 | Platform | Durum | Paket |
@@ -74,13 +130,15 @@ Desteklenen bağlantılar:
 
 ## Nasıl çalışır?
 
-OpenSora hesap gerektirmez, reklam veya izleme gömmez:
+OpenSora hesap gerektirmez; reklam veya izleme gömmez (hesap ve senkron isteğe bağlıdır):
 
 - **Gözatma, arama ve radyo:** YouTube Music'in genel InnerTube `WEB_REMIX` uç noktaları.
 - **Akış adresleri:** `VISIONOS` istemcisi birincil, `IOS` istemcisi yedek; masaüstünde isteğe bağlı **yt-dlp** yedeği.
 - **Sınırlı aralık proxy'si:** googlevideo bazen açık uçlu (`Range: bytes=0-`) ve 1 MB'tan büyük istekleri 403 ile reddeder. OpenSora, oynatıcıya yerel bir döngü (loopback) HTTP sunucusu üzerinden kesintisiz akış sunar ve arka planda 1.000.000 baytlık sınırlı aralıklarla parça parça indirir. İndirmeler de aynı yöntemi kullanır.
 - **Sözler:** LRCLIB hızlı yol; LiriQo `/v1/lyrics?v=<videoId>` ve Better Lyrics `/getLyrics` zengin (kelime/hece) kaynaklar; YouTube Music düz metin yedeği. Yanıtlar LRCLIB için 1 saat, kelime/hece seviyesi için 6 saat bellekte önbelleklenir.
-- **Yereldepolama:** kitaplık ve ayarlar uygulama destek dizininde JSON/SharedPreferences olarak tutulur.
+- **Hesap ve senkron:** kendi Node.js + SQLite sunucun (`server/`); e-posta/şifre oturumu, 10 dakikalık tek kullanımlık eşleştirme kodu + QR ile cihaz bağlama ve öğe bazlı son-yazan-kazanır birleştirme.
+- **Dışa aktarma:** Spotify Web API (PKCE) ve YouTube Data API v3 (OAuth) ile özel çalma listesi oluşturma; tarayıcı dönüşü `127.0.0.1` üzerindeki geçici loopback sunucusuyla alınır.
+- **Yerel depolama:** kitaplık ve ayarlar uygulama destek dizininde JSON/SharedPreferences olarak tutulur; oturum ve OAuth belirteçleri aynı dizinde uygulamaya özel dosyalarda saklanır.
 
 ## Kurulum
 
@@ -139,8 +197,10 @@ sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
 
 ```bash
 flutter analyze          # statik analiz
-flutter test             # birim + widget testleri (biçimlendirme, LRC/enhanced LRC/TTML ayrıştırma, canlı söz görünümü)
+flutter test             # birim + widget testleri (biçimlendirme, LRC/enhanced LRC/TTML ayrıştırma, canlı söz görünümü, senkron, OAuth/dışa aktarma)
 dart run tool/smoke.dart # canlı API uçtan uca duman testi (ağ gerektirir)
+node --test server/server.test.mjs  # senkron sunucusu testleri
+node server/server.mjs               # senkron sunucusunu yerelde çalıştır (Node.js 22.5+)
 
 # Uygulama simgesini yeniden üret
 python3 tool/make_icon.py
@@ -151,10 +211,11 @@ dart run flutter_launcher_icons
 
 ```
 lib/
-  core/      # modeller, InnerTube istemcisi, akış çözücü, parçalı medya proxy'si, söz ayrıştırıcıları/servisi
-  data/      # kitaplık, ayarlar (söz kayması dahil), indirmeler denetleyicileri
+  core/      # modeller, InnerTube istemcisi, akış çözücü, parçalı medya proxy'si, söz ayrıştırıcıları/servisi, OAuth loopback
+  data/      # kitaplık, ayarlar, hesap/senkron, playlist içe/dışa aktarma, indirmeler denetleyicileri
   player/    # audio_service / just_audio oynatma işleyicisi
-  ui/        # ekranlar (tam ekran canlı sözler dahil), bileşenler, tema
+  ui/        # ekranlar (hesap, tam ekran canlı sözler dahil), bileşenler, tema
+server/      # sıfır bağımlılıklı Node.js senkron sunucusu + testleri
 tool/        # duman testi, simge üretici ve Linux paketleme betiği
 test/        # birim ve widget testleri
 packaging/   # Linux paketleme dosyaları (launcher, .desktop, ikon, AppImage runtime, telif)

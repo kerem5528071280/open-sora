@@ -53,3 +53,6 @@ app.*.map.json
 
 # Linux packaging output
 /dist/
+
+# Sync server local data
+server/data/
