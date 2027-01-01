@@ -164,11 +164,15 @@ HERE="$(dirname "$(readlink -f "$0")")"
 exec "$HERE/../../opt/opensora/opensora" "$@"
 APPLAUNCHER
   chmod +x "$APPDIR/usr/bin/opensora"
-  cp "$ROOT/packaging/opensora.desktop" "$APPDIR/opensora.desktop"
+  cp "$ROOT/packaging/opensora-appimage.desktop" "$APPDIR/opensora.desktop"
   cp "$ROOT/packaging/opensora.png" "$APPDIR/opensora.png"
-  install -m 0644 "$ROOT/packaging/opensora.desktop" "$APPDIR/usr/share/applications/opensora.desktop"
+  install -m 0644 "$ROOT/packaging/opensora-appimage.desktop" "$APPDIR/usr/share/applications/opensora.desktop"
   install -m 0644 "$ROOT/packaging/opensora.png" "$APPDIR/usr/share/icons/hicolor/512x512/apps/opensora.png"
-  ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream \
+  RUNTIME_ARGS=()
+  if [ -f "$ROOT/packaging/runtime-x86_64" ]; then
+    RUNTIME_ARGS+=(--runtime-file "$ROOT/packaging/runtime-x86_64")
+  fi
+  ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream "${RUNTIME_ARGS[@]}" \
     "$APPDIR" "$DIST/opensora-${VERSION}-x86_64.AppImage" >/dev/null
 else
   echo "UYARI: appimagetool bulunamadı; AppImage paketi atlandı." >&2

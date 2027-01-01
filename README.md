@@ -91,7 +91,7 @@ Etiketli sürümlerin (`v*`) derlenmiş paketleri GitHub Actions iş akışıyla
 - **Android:** `opensora-android.apk` dosyasını telefona kopyalayıp "Bilinmeyen kaynaklara izin ver" ile kurun.
 - **Linux (Debian/Ubuntu):** `opensora_0.1.0_amd64.deb` paketini indirip `sudo apt install ./opensora_0.1.0_amd64.deb` ile kurun; uygulama menüsünde **OpenSora** olarak görünür, terminalden `opensora` ile de açılır. Gerekli sistem kütüphaneleri (`libgtk-3-0`, `libmpv2` vb.) paket bağımlılığı olarak otomatik kurulur.
 - **Linux (Fedora/RHEL/openSUSE):** `opensora-0.1.0-1.x86_64.rpm` paketini indirip `sudo dnf install ./opensora-0.1.0-1.x86_64.rpm` (openSUSE'de `sudo zypper install ./opensora-0.1.0-1.x86_64.rpm`) ile kurun. Gerekli sistem paketleri: `gtk3`, `libepoxy`, `libwayland-client`, `libwayland-egl`, `fontconfig`, `libblkid`, `xz-libs` ve `mpv-libs` (veya `libmpv2`).
-- **Linux (AppImage):** `opensora-0.1.0-x86_64.AppImage` dosyasını indirip `chmod +x opensora-0.1.0-x86_64.AppImage` ve `./opensora-0.1.0-x86_64.AppImage` ile çalıştırın; kurulum gerektirmez. Sistemde GTK3 ve `libmpv` (`mpv-libs` / `libmpv2`) kurulu olmalıdır. FUSE yoksa `APPIMAGE_EXTRACT_AND_RUN=1 ./opensora-0.1.0-x86_64.AppImage` kullanılabilir.
+- **Linux (AppImage):** `opensora-0.1.0-x86_64.AppImage` dosyasını indirip `chmod +x opensora-0.1.0-x86_64.AppImage` ve `./opensora-0.1.0-x86_64.AppImage` ile çalıştırın; kurulum gerektirmez. Sistemde GTK3 ve `libmpv` (`mpv-libs` / `libmpv2`) kurulu olmalıdır. FUSE yoksa veya çalışmıyorsa AppImage otomatik olarak `extract-and-run` moduna geçer; istersen `APPIMAGE_EXTRACT_AND_RUN=1 ./opensora-0.1.0-x86_64.AppImage` ile de zorlayabilirsin. GitHub'dan indirilen dosyalar çalıştırma izni olmadan gelebilir; bir kez `chmod +x` gerekir.
 - **Linux (taşınabilir):** `opensora-linux-x64.tar.gz` arşivini açıp `./opensora` çalıştırın; sistemde `libmpv` kurulu olmalıdır.
 - **Windows:** Arşivi açıp `opensora.exe` çalıştırın (Visual C++ çalışma zamanı gerekebilir).
 
@@ -155,10 +155,9 @@ lib/
   data/      # kitaplık, ayarlar (söz kayması dahil), indirmeler denetleyicileri
   player/    # audio_service / just_audio oynatma işleyicisi
   ui/        # ekranlar (tam ekran canlı sözler dahil), bileşenler, tema
-tool/        # duman testi ve simge üretici
-test/        # birim ve widget testleri
-packaging/   # Linux paketleme dosyaları (launcher, .desktop, ikon, telif)
 tool/        # duman testi, simge üretici ve Linux paketleme betiği
+test/        # birim ve widget testleri
+packaging/   # Linux paketleme dosyaları (launcher, .desktop, ikon, AppImage runtime, telif)
 linux/ android/ windows/  # platform başlatıcıları
 ```
 

@@ -1,0 +1,21 @@
+diff --git a/src/runtime/runtime.c b/src/runtime/runtime.c
+index a073f60..6b15b08 100644
+--- a/src/runtime/runtime.c
++++ b/src/runtime/runtime.c
+@@ -1793,7 +1793,15 @@ int main(int argc, char* argv[]) {
+ 
+         dir_fd = open(mount_dir, O_RDONLY);
+         if (dir_fd == -1) {
+-            perror("open dir error");
++            // FUSE is unavailable (e.g. inside containers/sandboxes or on systems
++            // without a working /dev/fuse). Retry in extract-and-run mode so the
++            // AppImage still starts instead of failing silently.
++            close(keepalive_pipe[0]);
++            rmdir(mount_dir);
++            fprintf(stderr, "FUSE mount unavailable; retrying in extract-and-run mode.\n");
++            setenv("APPIMAGE_EXTRACT_AND_RUN", "1", 1);
++            execv("/proc/self/exe", argv);
++            perror("re-exec error");
+             exit(EXIT_EXECERROR);
+         }
+ 
