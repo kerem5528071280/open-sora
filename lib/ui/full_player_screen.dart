@@ -20,6 +20,7 @@ import 'theme.dart';
 import 'track_actions.dart';
 import 'widgets/ambient_backdrop.dart';
 import 'widgets/cover_art.dart';
+import 'widgets/desktop_motion.dart';
 import 'widgets/lyrics_view.dart';
 import 'widgets/player_seek_bar.dart';
 import 'widgets/playing_bars.dart';
@@ -28,19 +29,27 @@ import 'widgets/queue_view.dart';
 import 'widgets/states.dart';
 
 Future<void> openFullPlayer(BuildContext context) {
+  final desktop = DesktopMotion.isEnabled;
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: true,
-      transitionDuration: const Duration(milliseconds: 320),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionDuration: Duration(milliseconds: desktop ? 430 : 320),
+      reverseTransitionDuration: Duration(milliseconds: desktop ? 290 : 260),
       pageBuilder: (_, animation, __) => const FullPlayerScreen(),
       transitionsBuilder: (_, animation, __, child) {
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: desktop ? Curves.easeOutQuart : Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
         return FadeTransition(
           opacity: curved,
           child: SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
-            child: child,
+            position: Tween<Offset>(begin: Offset(0, desktop ? 0.04 : 0.06), end: Offset.zero).animate(curved),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: desktop ? 0.94 : 1.0, end: 1).animate(curved),
+              child: child,
+            ),
           ),
         );
       },
@@ -1312,59 +1321,63 @@ class _ArtworkStageState extends State<_ArtworkStage> with SingleTickerProviderS
     final c3 = colors.length > 2 ? colors[2] : c1;
     final orbitColors = <Color>[c1, c2, c3];
     final size = widget.size;
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.artwork,
-      builder: (context, child) {
-        final t = _controller.value * 2 * math.pi;
-        final pulse = 0.5 + 0.5 * math.sin(t * 8);
-        final scale = 1 + 0.012 * math.sin(t * 2) + 0.006 * pulse;
-        final dy = 5.0 * math.sin(t);
-        return Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Positioned(
-              left: -size * 0.24,
-              top: -size * 0.24,
-              width: size * 1.48,
-              height: size * 1.48,
-              child: IgnorePointer(
-                child: Transform.scale(
-                  scale: 1 + 0.045 * pulse,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          c1.withValues(alpha: 0.46 + 0.10 * pulse),
-                          c2.withValues(alpha: 0.22),
-                          c3.withValues(alpha: 0.08),
-                          const Color(0x00000000),
-                        ],
-                        stops: const [0.0, 0.38, 0.68, 1.0],
+    return DesktopTilt(
+      maxTilt: 0.1,
+      hoverScale: 1.03,
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.artwork,
+        builder: (context, child) {
+          final t = _controller.value * 2 * math.pi;
+          final pulse = 0.5 + 0.5 * math.sin(t * 8);
+          final scale = 1 + 0.012 * math.sin(t * 2) + 0.006 * pulse;
+          final dy = 5.0 * math.sin(t);
+          return Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                left: -size * 0.24,
+                top: -size * 0.24,
+                width: size * 1.48,
+                height: size * 1.48,
+                child: IgnorePointer(
+                  child: Transform.scale(
+                    scale: 1 + 0.045 * pulse,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            c1.withValues(alpha: 0.46 + 0.10 * pulse),
+                            c2.withValues(alpha: 0.22),
+                            c3.withValues(alpha: 0.08),
+                            const Color(0x00000000),
+                          ],
+                          stops: const [0.0, 0.38, 0.68, 1.0],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              left: -size * 0.07,
-              top: -size * 0.07,
-              width: size * 1.14,
-              height: size * 1.14,
-              child: IgnorePointer(
-                child: CustomPaint(painter: _OrbitPainter(angle: t, colors: orbitColors)),
+              Positioned(
+                left: -size * 0.07,
+                top: -size * 0.07,
+                width: size * 1.14,
+                height: size * 1.14,
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _OrbitPainter(angle: t, colors: orbitColors)),
+                ),
               ),
-            ),
-            Transform.translate(
-              offset: Offset(0, dy),
-              child: Transform.scale(scale: scale, child: child),
-            ),
-          ],
-        );
-      },
+              Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform.scale(scale: scale, child: child),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

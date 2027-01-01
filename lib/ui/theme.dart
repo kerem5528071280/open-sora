@@ -104,8 +104,8 @@ ThemeData buildAppTheme(Brightness brightness) {
       builders: {
         TargetPlatform.android: _SoftPageTransitionsBuilder(),
         TargetPlatform.iOS: _SoftPageTransitionsBuilder(),
-        TargetPlatform.linux: _SoftPageTransitionsBuilder(),
-        TargetPlatform.windows: _SoftPageTransitionsBuilder(),
+        TargetPlatform.linux: _DesktopPageTransitionsBuilder(),
+        TargetPlatform.windows: _DesktopPageTransitionsBuilder(),
         TargetPlatform.macOS: _SoftPageTransitionsBuilder(),
         TargetPlatform.fuchsia: _SoftPageTransitionsBuilder(),
       },
@@ -249,6 +249,49 @@ class _SoftPageTransitionsBuilder extends PageTransitionsBuilder {
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
           child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Desktop-only (Linux/Windows) route transition: the incoming page rises and
+/// scales in with a soft fade, while the page underneath gently recedes.
+class _DesktopPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _DesktopPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final incoming = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutQuart,
+      reverseCurve: Curves.easeInCubic,
+    );
+    final outgoing = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0, end: 1).animate(incoming),
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0.024, 0.02), end: Offset.zero).animate(incoming),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.972, end: 1).animate(incoming),
+          child: FadeTransition(
+            opacity: Tween<double>(begin: 1, end: 0.72).animate(outgoing),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 1, end: 0.975).animate(outgoing),
+              child: child,
+            ),
+          ),
         ),
       ),
     );

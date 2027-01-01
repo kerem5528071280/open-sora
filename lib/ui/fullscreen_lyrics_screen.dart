@@ -14,25 +14,34 @@ import '../player/audio_handler.dart';
 import 'theme.dart';
 import 'widgets/ambient_backdrop.dart';
 import 'widgets/cover_art.dart';
+import 'widgets/desktop_motion.dart';
 import 'widgets/lyrics_view.dart';
 import 'widgets/player_seek_bar.dart';
 import 'widgets/playing_bars.dart';
 import 'widgets/press_scale.dart';
 
 Future<void> openFullscreenLyrics(BuildContext context) {
+  final desktop = DesktopMotion.isEnabled;
   return Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder<void>(
       opaque: true,
-      transitionDuration: const Duration(milliseconds: 340),
-      reverseTransitionDuration: const Duration(milliseconds: 260),
+      transitionDuration: Duration(milliseconds: desktop ? 440 : 340),
+      reverseTransitionDuration: Duration(milliseconds: desktop ? 290 : 260),
       pageBuilder: (_, animation, __) => const FullscreenLyricsScreen(),
       transitionsBuilder: (_, animation, __, child) {
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: desktop ? Curves.easeOutQuart : Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
         return FadeTransition(
           opacity: curved,
           child: SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero).animate(curved),
-            child: child,
+            position: Tween<Offset>(begin: Offset(0, desktop ? 0.04 : 0.05), end: Offset.zero).animate(curved),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: desktop ? 0.94 : 1.0, end: 1).animate(curved),
+              child: child,
+            ),
           ),
         );
       },
@@ -272,7 +281,7 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
               children: [
                 Expanded(
                   flex: 5,
-                  child: _FullscreenNowPlaying(track: track, handler: handler),
+                  child: _FullscreenNowPlaying(track: track, handler: handler, effectsEnabled: effectsEnabled),
                 ),
                 const SizedBox(width: 30),
                 Expanded(
@@ -331,10 +340,11 @@ class _FullscreenLyricsScreenState extends State<FullscreenLyricsScreen> {
 /// Album art, title, seek bar and transport controls shown on the left side of
 /// the wide fullscreen lyrics stage, aligned to the artwork width.
 class _FullscreenNowPlaying extends StatelessWidget {
-  const _FullscreenNowPlaying({required this.track, required this.handler});
+  const _FullscreenNowPlaying({required this.track, required this.handler, required this.effectsEnabled});
 
   final Track track;
   final AuraAudioHandler handler;
+  final bool effectsEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -368,22 +378,27 @@ class _FullscreenNowPlaying extends StatelessWidget {
                           child: child,
                         ),
                       ),
-                      child: Container(
+                      child: DesktopTilt(
                         key: ValueKey<String>(track.videoId),
-                        width: artSize,
-                        height: artSize,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.07), width: 1),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.50),
-                              blurRadius: 36,
-                              offset: const Offset(0, 18),
-                            ),
-                          ],
+                        enabled: effectsEnabled,
+                        maxTilt: 0.09,
+                        hoverScale: 1.03,
+                        child: Container(
+                          width: artSize,
+                          height: artSize,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.07), width: 1),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.50),
+                                blurRadius: 36,
+                                offset: const Offset(0, 18),
+                              ),
+                            ],
+                          ),
+                          child: CoverArt(url: track.thumbnail, size: artSize, radius: 11),
                         ),
-                        child: CoverArt(url: track.thumbnail, size: artSize, radius: 11),
                       ),
                     ),
                   ),

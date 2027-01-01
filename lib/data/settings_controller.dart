@@ -45,6 +45,10 @@ class SettingsController extends ChangeNotifier {
 
   bool get isDesktop => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
+  /// Linux/Windows builds include extra pointer-reactive desktop motion
+  /// (parallax aurora, 3D hover cards, richer page transitions).
+  bool get hasDesktopMotion => Platform.isLinux || Platform.isWindows;
+
   static const Map<String, String> languages = {
     'tr': 'Türkçe',
     'en': 'English',

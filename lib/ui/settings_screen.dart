@@ -168,7 +168,9 @@ class SettingsScreen extends StatelessWidget {
                   SwitchListTile(
                     title: const Text('Canlı efektler', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
                     subtitle: Text(
-                      'Oynatıcıda hareketli arka plan, parlama, parçacık ve dalga efektleri',
+                      settings.hasDesktopMotion
+                          ? 'İmlece tepki veren arka plan, 3B kart eğimi, parlama, parçacık ve dalga efektleri'
+                          : 'Oynatıcıda hareketli arka plan, parlama, parçacık ve dalga efektleri',
                       style: TextStyle(fontSize: 12.5, height: 1.3, color: scheme.onSurfaceVariant),
                     ),
                     value: settings.visualEffects,

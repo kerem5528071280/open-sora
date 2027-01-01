@@ -19,6 +19,7 @@
 - **Kişiselleştirme** — açık/koyu/sistem teması, arayüz ve içerik dili (TR/EN ve daha fazlası), bölge, ses kalitesi seçimi.
 - **Duyarlı arayüz** — telefonda alt gezinme çubuğu, masaüstünde yan gezinme rayı.
 - **Akıcı animasyonlar** — yumuşak sayfa geçişleri, sekmeler arası kayma/solma, mini oynatıcının yukarı süzülerek açılması, albüm kapağının mini oynatıcıdan tam oynatıcıya Hero uçuşu, kartlarda hover/basma geri bildirimi ve parlama, çalan parçada hareketli ekolayzer, yumuşatılmış ilerleme çubuğu ve tema geçişi.
+- **Masaüstüne özel hareket (Linux & Windows)** — imlece tepki veren aurora/ışık noktası, 3B eğilen kartlar ve albüm kapağı, derinlikli sayfa/oynatıcı geçişleri ve düğmelerde hover yükselmesi; mobilde bu ek katman kapalıdır.
 
 ![OpenSora oynatıcı](docs/screenshot-player.png)
 
@@ -29,6 +30,7 @@
 - **Kapak sahnesi:** nefes alıp yüzen albüm kapağı, arkada paletten ışık halesi ve yavaşça dönen yörünge yayları.
 - **Buzlu cam panel:** geniş düzende sıra/söz paneli arkasındaki ortamı bulanıklaştıran cam efekti.
 - **Açma/kapatma:** tam oynatıcı ve tam ekran sözlerin sağ üstündeki **✨ (Efektleri kapat/aç)** düğmesi ya da **Ayarlar → Görünüm → Canlı efektler**. Kapatınca hareketli tüm efektler durur, yalnızca durgun palet gradyanı ve okunabilirlik katmanı kalır; tercih kalıcıdır ve sistemin "animasyonları azalt" ayarına da uyulur.
+- **Masaüstü (Linux/Windows) derinliği:** Bu sürümlerde ortam sahnesi imleç konumuna tepki verir — aurora ve parçacıklar hafif paralaks yapar, imlecin çevresinde palet renkli yumuşak bir ışık noktası belirir, parçacık sayısı artar ve üçüncü bir dalga şeridi eklenir. Oynatıcı ve tam ekran sözlerdeki albüm kapağı ile ana sayfa kartları imlece göre 3B eğilir; kartlarda ayrıca yüzey parlaması oluşur. Sayfa ve oynatıcı geçişleri daha derin bir yakınlaşma/uzaklaşma hissiyle çalışır, düğmeler hover'da hafifçe büyür. Android bu ek hareket katmanını kullanmaz.
 
 ## Canlı şarkı sözleri
 
